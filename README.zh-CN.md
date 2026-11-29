@@ -7,6 +7,8 @@
 
 找出 AI 生成像素画中真正的像素网格，每一格还原成一个干净的像素。它也能把普通图片转成像素画。它可以在浏览器和 Node 中运行，没有运行时依赖，是像素编辑器 [Xprite](https://xprite.cc) 的导入器。
 
+> **在线演示与原理文章：** [像素图修复](https://outtascope.com/zh/writing/pixel-art-restoration/) | [图片转像素画](https://outtascope.com/zh/writing/image-to-pixel-art/) | [打开 Xprite 编辑器](https://xprite.cc) | [全部 Xprite 项目](#xprite-生态)
+
 ## 与其他工具对比
 
 一张真实的 AI 生成图（887×887，格宽 15 到 21 像素不等），各工具用默认设置还原的结果。Xprite 把每一刀都切在颜色边缘上，所以不会切开眼睛、靴子和剑。
@@ -32,6 +34,7 @@
 - [用法](#用法)
 - [原理](#原理)
 - [基准测试](#基准测试)
+- [Xprite 生态](#xprite-生态)
 - [许可证](#许可证)
 
 ## 示例
@@ -239,6 +242,17 @@ AI 套件（12 个类别共 1746 个用例，按生成模型伪造像素画的�
 像素一致率、ΔE 和毛边只在各方法尺寸完全正确的用例上统计。样本集合可能不同，这些数值不能在方法之间直接比较。毛边统计包含 alpha 为 1 至 254 的像素，包括接近不透明的像素。
 
 各方法使用默认颜色处理方式，调色板可能不同；表中是端到端结果。计时方式也有差异，包含进程启动和 PNG 读写的计时未列入表格。所有结果使用相同的用例和评分代码，部分结果来自先前的运行。损伤是合成的，不能代表真实图片的成功率。各方法的版本、计时口径和复现方法见 [bench/README.md](bench/README.md)。
+
+<!-- xprite-ecosystem:start -->
+## Xprite 生态
+
+| 项目 | 简介 | 链接 |
+| :--- | :--- | :--- |
+| [Xprite](https://github.com/rhinoc/xprite) | 浏览器里的像素画与动画编辑器 | [打开编辑器](https://xprite.cc) |
+| **@xprite/pixelate**（当前仓库） | 还原 AI/放大像素画的真实网格，以及图片像素化 | [npm](https://www.npmjs.com/package/@xprite/pixelate)、[演示与原理](https://outtascope.com/zh/writing/pixel-art-restoration/)（[图片像素化](https://outtascope.com/zh/writing/image-to-pixel-art/)） |
+| [@xprite/lighter](https://github.com/rhinoc/xprite-lighter) | 为像素画生成法线贴图、光照遮罩与重光照效果 | [npm](https://www.npmjs.com/package/@xprite/lighter)、[演示与原理](https://outtascope.com/zh/writing/pixel-art-lighting/) |
+| [@xprite/phase](https://github.com/rhinoc/xprite-phase) | 面向 2D 像素画的 2.5D 几何、相场风化与粒子引擎 | [npm](https://www.npmjs.com/package/@xprite/phase)、[演示与原理](https://outtascope.com/zh/writing/pixel-art-phase/) |
+<!-- xprite-ecosystem:end -->
 
 ## 许可证
 

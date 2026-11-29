@@ -9,6 +9,8 @@ Recover the real pixel grid of AI-generated pixel art and get back one clean pix
 also turns ordinary images into pixel art. It runs in browsers and Node, has no runtime
 dependencies, and is the importer of the [Xprite](https://xprite.cc) pixel editor.
 
+> **Live demo & write-up:** [Pixel Art Restoration](https://outtascope.com/writing/pixel-art-restoration/) | [Image to Pixel Art](https://outtascope.com/writing/image-to-pixel-art/) | [Open Xprite Editor](https://xprite.cc) | [All Xprite projects](#xprite-ecosystem)
+
 ## Compared with other tools
 
 A real generated image (887×887, cells 15 to 21 px wide), recovered by each tool with its default
@@ -37,6 +39,7 @@ often:
 - [Usage](#usage)
 - [How it works](#how-it-works)
 - [Benchmark](#benchmark)
+- [Xprite Ecosystem](#xprite-ecosystem)
 - [License](#license)
 
 ## Examples
@@ -265,6 +268,17 @@ lossy pipelines):
 Pixel match, ΔE and fringe are measured only on each method's exact-size cases. The sample sets can differ, so these values are not directly comparable across methods. Fringe counts alpha values from 1 to 254, including nearly opaque pixels.
 
 Each method uses its default color processing, so these are end-to-end results with different palettes. Timing methods also differ; measurements that include process startup and PNG I/O are omitted from the table. Results use the same cases and scoring code; some were recorded in an earlier run. Synthetic damage does not establish real-world success rates. See [bench/README.md](bench/README.md) for method versions, timing and reproduction.
+
+<!-- xprite-ecosystem:start -->
+## Xprite Ecosystem
+
+| Project | Description | Links |
+| :--- | :--- | :--- |
+| [Xprite](https://github.com/rhinoc/xprite) | Browser-based pixel art & animation editor | [Open Editor](https://xprite.cc) |
+| **@xprite/pixelate** *(this repo)* | Recover pixel grids from AI/upscaled art and pixelate images | [npm](https://www.npmjs.com/package/@xprite/pixelate), [Demo & Write-up](https://outtascope.com/writing/pixel-art-restoration/) ([Pixelation](https://outtascope.com/writing/image-to-pixel-art/)) |
+| [@xprite/lighter](https://github.com/rhinoc/xprite-lighter) | Generate normal maps, light masks, and relighted renders for pixel art | [npm](https://www.npmjs.com/package/@xprite/lighter), [Demo & Write-up](https://outtascope.com/writing/pixel-art-lighting/) |
+| [@xprite/phase](https://github.com/rhinoc/xprite-phase) | 2.5D layered geometry, phase-field weathering, and particles for pixel art | [npm](https://www.npmjs.com/package/@xprite/phase), [Demo & Write-up](https://outtascope.com/writing/pixel-art-phase/) |
+<!-- xprite-ecosystem:end -->
 
 ## License
 
