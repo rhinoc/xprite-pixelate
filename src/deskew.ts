@@ -1,5 +1,5 @@
 import type { PixelBuffer } from "./base.ts";
-import { neighbourSteps, stepOf } from "./color-step.ts";
+import { neighbourSteps, OPAQUE_STEPS, stepOf, TRANSLUCENT } from "./color-step.ts";
 
 /**
  * Tilt estimation and straightening for pixel grids that were photographed, scanned or rotated a
@@ -75,13 +75,21 @@ function collectEdges(image: PixelBuffer): EdgePoints {
     horizontal = 0;
   for (let y = 0, p = 0; y < height; y++)
     for (let x = 0; x < width; x++, p++) {
-      if (x + 1 < width && stepOf(right, data, p, 1) > EDGE_STEP) {
-        flags[p] |= VERTICAL_EDGE;
-        vertical++;
+      if (x + 1 < width) {
+        const rc = right[p];
+        const rStep = rc < TRANSLUCENT ? OPAQUE_STEPS[rc] : stepOf(right, data, p, 1);
+        if (rStep > EDGE_STEP) {
+          flags[p] |= VERTICAL_EDGE;
+          vertical++;
+        }
       }
-      if (y + 1 < height && stepOf(down, data, p, width) > EDGE_STEP) {
-        flags[p] |= HORIZONTAL_EDGE;
-        horizontal++;
+      if (y + 1 < height) {
+        const dc = down[p];
+        const dStep = dc < TRANSLUCENT ? OPAQUE_STEPS[dc] : stepOf(down, data, p, width);
+        if (dStep > EDGE_STEP) {
+          flags[p] |= HORIZONTAL_EDGE;
+          horizontal++;
+        }
       }
     }
   return {
@@ -105,13 +113,18 @@ function sharpness(
     sin = Math.sin(degrees * DEGREES) * scale;
   const { vertical, horizontal } = points;
   // Vertical edges project on u = x cos + y sin, horizontal edges on v = -x sin + y cos.
+  // With offset = longest * scale and |degrees| <= MAX_TILT_DEGREES, projections are strictly >= 0.
   bins.fill(0);
-  for (let i = 0; i < vertical.length; i += 2)
-    bins[Math.floor(vertical[i] * cos + vertical[i + 1] * sin + offset)]++;
+  for (let i = 0, len = vertical.length; i < len; i += 2) {
+    const val = vertical[i] * cos + vertical[i + 1] * sin + offset;
+    bins[val >= 0 ? val | 0 : Math.floor(val)]++;
+  }
   let total = squaredCounts(bins);
   bins.fill(0);
-  for (let i = 0; i < horizontal.length; i += 2)
-    bins[Math.floor(-horizontal[i] * sin + horizontal[i + 1] * cos + offset)]++;
+  for (let i = 0, len = horizontal.length; i < len; i += 2) {
+    const val = -horizontal[i] * sin + horizontal[i + 1] * cos + offset;
+    bins[val >= 0 ? val | 0 : Math.floor(val)]++;
+  }
   total += squaredCounts(bins);
   return total / Math.max(1, (vertical.length + horizontal.length) / 2);
 }
@@ -151,18 +164,18 @@ function measureTilt(image: PixelBuffer): TiltEstimate {
 
   const bins = new Int32Array(Math.ceil(3 * longest) + 8);
   const offset = longest;
-  const evaluate = (points: EdgePoints, degrees: number, scale: number) =>
-    sharpness(points, degrees, scale, bins, offset * scale);
 
   // Coarse pass on a shrunken copy of the coordinates so the narrow peak is not stepped over.
   const coarseScale = Math.min(1, COARSE_SIZE / longest);
+  const coarseBins =
+    coarseScale < 1 ? new Int32Array(Math.ceil(3 * longest * coarseScale) + 8) : bins;
   const coarsePoints = scaled(edges, coarseScale);
   let best = 0,
     bestScore = -Infinity;
   const scores = new Map<number, number>();
   for (let step = -MAX_TILT_DEGREES / COARSE_STEP; step <= MAX_TILT_DEGREES / COARSE_STEP; step++) {
     const degrees = Math.round(step * COARSE_STEP * 1000) / 1000;
-    const score = evaluate(coarsePoints, degrees, coarseScale);
+    const score = sharpness(coarsePoints, degrees, coarseScale, coarseBins, offset * coarseScale);
     scores.set(degrees, score);
     if (score > bestScore) {
       bestScore = score;
@@ -174,13 +187,13 @@ function measureTilt(image: PixelBuffer): TiltEstimate {
   let fine = best,
     fineScore = -Infinity;
   for (let degrees = best - FINE_SPAN; degrees <= best + FINE_SPAN + 1e-9; degrees += fineStep) {
-    const score = evaluate(edges, degrees, 1);
+    const score = sharpness(edges, degrees, 1, bins, offset);
     if (score > fineScore) {
       fineScore = score;
       fine = degrees;
     }
   }
-  const upright = evaluate(edges, 0, 1);
+  const upright = sharpness(edges, 0, 1, bins, offset);
   const gain = upright > 0 ? fineScore / upright : 1;
   const angle = Math.round(fine * 1000) / 1000;
   if (Math.abs(angle) < MIN_TILT_DEGREES || gain < MIN_SHARPNESS_GAIN)

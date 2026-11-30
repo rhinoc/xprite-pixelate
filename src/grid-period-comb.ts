@@ -1,4 +1,5 @@
 import type { PixelBuffer } from "./base.ts";
+import { linearAutocorrelation } from "./fft-autocorr.ts";
 import { blockPartition, MAX_RECOVERED_GRID_SIZE } from "./grid.ts";
 import { PixelationAlgorithm, type PixelGridAnalysis } from "./types.ts";
 
@@ -59,23 +60,115 @@ function differences(image: PixelBuffer, horizontal: boolean, order: Difference)
   const length = horizontal ? width : height;
   const lines = horizontal ? height : width;
   const out = new Float64Array(lines * length);
-  const value = (along: number, line: number, c: number) => {
-    const o = (horizontal ? line * width + along : along * width + line) * STRIDE;
-    return (data[o + c] * data[o + ALPHA_CHANNEL]) / ALPHA_SCALE;
-  };
-  const end = order === Difference.Second ? length - 1 : length;
-  for (let line = 0; line < lines; line++)
-    for (let i = 1; i < end; i++) {
-      let energy = 0;
-      for (let c = 0; c < CHANNELS; c++) {
-        const here = value(i, line, c),
-          before = value(i - 1, line, c);
-        energy += Math.abs(
-          order === Difference.Second ? value(i + 1, line, c) - 2 * here + before : here - before,
-        );
+  const invAlpha = 1 / ALPHA_SCALE;
+  const second = order === Difference.Second;
+  if (horizontal) {
+    const end = second ? width - 1 : width;
+    for (let y = 0; y < height; y++) {
+      const rowOff = y * width * STRIDE;
+      const outRow = y * width;
+      let oPrev = rowOff;
+      let aPrev = data[oPrev + ALPHA_CHANNEL];
+      let rPrev = aPrev === 255 ? data[oPrev] : data[oPrev] * aPrev * invAlpha;
+      let gPrev = aPrev === 255 ? data[oPrev + 1] : data[oPrev + 1] * aPrev * invAlpha;
+      let bPrev = aPrev === 255 ? data[oPrev + 2] : data[oPrev + 2] * aPrev * invAlpha;
+      if (second) {
+        if (width < 3) continue;
+        let oCurr = rowOff + STRIDE;
+        let aCurr = data[oCurr + ALPHA_CHANNEL];
+        let rCurr = aCurr === 255 ? data[oCurr] : data[oCurr] * aCurr * invAlpha;
+        let gCurr = aCurr === 255 ? data[oCurr + 1] : data[oCurr + 1] * aCurr * invAlpha;
+        let bCurr = aCurr === 255 ? data[oCurr + 2] : data[oCurr + 2] * aCurr * invAlpha;
+        for (let x = 1; x < end; x++) {
+          const oNext = rowOff + (x + 1) * STRIDE;
+          const aNext = data[oNext + ALPHA_CHANNEL];
+          const rNext = aNext === 255 ? data[oNext] : data[oNext] * aNext * invAlpha;
+          const gNext = aNext === 255 ? data[oNext + 1] : data[oNext + 1] * aNext * invAlpha;
+          const bNext = aNext === 255 ? data[oNext + 2] : data[oNext + 2] * aNext * invAlpha;
+          out[outRow + x] =
+            Math.abs(rNext - 2 * rCurr + rPrev) +
+            Math.abs(gNext - 2 * gCurr + gPrev) +
+            Math.abs(bNext - 2 * bCurr + bPrev);
+          rPrev = rCurr;
+          gPrev = gCurr;
+          bPrev = bCurr;
+          rCurr = rNext;
+          gCurr = gNext;
+          bCurr = bNext;
+        }
+      } else {
+        for (let x = 1; x < end; x++) {
+          const oCurr = rowOff + x * STRIDE;
+          const aCurr = data[oCurr + ALPHA_CHANNEL];
+          const rCurr = aCurr === 255 ? data[oCurr] : data[oCurr] * aCurr * invAlpha;
+          const gCurr = aCurr === 255 ? data[oCurr + 1] : data[oCurr + 1] * aCurr * invAlpha;
+          const bCurr = aCurr === 255 ? data[oCurr + 2] : data[oCurr + 2] * aCurr * invAlpha;
+          out[outRow + x] =
+            Math.abs(rCurr - rPrev) + Math.abs(gCurr - gPrev) + Math.abs(bCurr - bPrev);
+          rPrev = rCurr;
+          gPrev = gCurr;
+          bPrev = bCurr;
+        }
       }
-      out[line * length + i] = energy;
     }
+  } else {
+    // Row-major scan to avoid column-stride cache misses when reading image pixels.
+    const rowStride = width * STRIDE;
+    const end = second ? height - 1 : height;
+    for (let y = 1; y < end; y++) {
+      const oCurrRow = y * rowStride;
+      const oPrevRow = oCurrRow - rowStride;
+      const oNextRow = oCurrRow + rowStride;
+      if (second) {
+        for (let x = 0; x < width; x++) {
+          const oPrev = oPrevRow + x * STRIDE;
+          const oCurr = oCurrRow + x * STRIDE;
+          const oNext = oNextRow + x * STRIDE;
+          const aPrev = data[oPrev + ALPHA_CHANNEL];
+          const aCurr = data[oCurr + ALPHA_CHANNEL];
+          const aNext = data[oNext + ALPHA_CHANNEL];
+          let energy: number;
+          if (aPrev === 255 && aCurr === 255 && aNext === 255) {
+            energy =
+              Math.abs(data[oNext] - 2 * data[oCurr] + data[oPrev]) +
+              Math.abs(data[oNext + 1] - 2 * data[oCurr + 1] + data[oPrev + 1]) +
+              Math.abs(data[oNext + 2] - 2 * data[oCurr + 2] + data[oPrev + 2]);
+          } else {
+            const pA = aPrev * invAlpha;
+            const cA = aCurr * invAlpha;
+            const nA = aNext * invAlpha;
+            energy =
+              Math.abs(data[oNext] * nA - 2 * data[oCurr] * cA + data[oPrev] * pA) +
+              Math.abs(data[oNext + 1] * nA - 2 * data[oCurr + 1] * cA + data[oPrev + 1] * pA) +
+              Math.abs(data[oNext + 2] * nA - 2 * data[oCurr + 2] * cA + data[oPrev + 2] * pA);
+          }
+          out[x * height + y] = energy;
+        }
+      } else {
+        for (let x = 0; x < width; x++) {
+          const oPrev = oPrevRow + x * STRIDE;
+          const oCurr = oCurrRow + x * STRIDE;
+          const aPrev = data[oPrev + ALPHA_CHANNEL];
+          const aCurr = data[oCurr + ALPHA_CHANNEL];
+          let energy: number;
+          if (aPrev === 255 && aCurr === 255) {
+            energy =
+              Math.abs(data[oCurr] - data[oPrev]) +
+              Math.abs(data[oCurr + 1] - data[oPrev + 1]) +
+              Math.abs(data[oCurr + 2] - data[oPrev + 2]);
+          } else {
+            const pA = aPrev * invAlpha;
+            const cA = aCurr * invAlpha;
+            energy =
+              Math.abs(data[oCurr] * cA - data[oPrev] * pA) +
+              Math.abs(data[oCurr + 1] * cA - data[oPrev + 1] * pA) +
+              Math.abs(data[oCurr + 2] * cA - data[oPrev + 2] * pA);
+          }
+          out[x * height + y] = energy;
+        }
+      }
+    }
+  }
   return { lines, length, data: out };
 }
 
@@ -91,27 +184,30 @@ function bandAutocorrelation(
   const read = Math.min(bands, MAX_BANDS);
   const sum = new Float64Array(maxLag + 1);
   const profile = new Float64Array(length);
+  const acf = new Float64Array(maxLag + 1);
   let used = 0;
   for (let k = 0; k < read; k++) {
     const first = Math.floor((k * bands) / read) * size;
     profile.fill(0);
-    for (let line = first; line < first + size; line++)
-      for (let i = 0; i < length; i++) profile[i] += data[line * length + i];
+    for (let line = first; line < first + size; line++) {
+      const base = line * length;
+      for (let i = 0; i < length; i++) profile[i] += data[base + i];
+    }
     let mean = 0;
     for (let i = 0; i < length; i++) mean += profile[i];
     mean /= length;
     let energy = 0;
     for (let i = 0; i < length; i++) {
-      profile[i] -= mean;
-      energy += profile[i] * profile[i];
+      const v = profile[i] - mean;
+      profile[i] = v;
+      energy += v * v;
     }
     if (!energy) continue;
     used++;
-    for (let lag = 0; lag <= maxLag; lag++) {
-      let s = 0;
-      for (let i = 0; i + lag < length; i++) s += profile[i] * profile[i + lag];
-      sum[lag] += (s / energy) * (length / (length - lag));
-    }
+    linearAutocorrelation(profile, maxLag, acf);
+    const invEnergy = 1 / energy;
+    for (let lag = 0; lag <= maxLag; lag++)
+      sum[lag] += acf[lag] * invEnergy * (length / (length - lag));
   }
   if (used) for (let lag = 0; lag <= maxLag; lag++) sum[lag] /= used;
   return sum;

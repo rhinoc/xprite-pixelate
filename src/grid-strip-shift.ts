@@ -45,40 +45,109 @@ export interface LinePrefix {
 }
 
 export function linePrefix(image: GridImageView, vertical: boolean): LinePrefix {
-  const { width, height, data, offset } = image;
+  const { width, height, data, offset, rowOffsets, colOffsets } = image;
   const length = vertical ? height : width;
   const lines = describedLines(vertical ? width : height, length);
-  const sums = new Float64Array(lines.length * (length + 1) * (CHANNELS + 1));
+  const stride4 = CHANNELS + 1;
+  const rowStride = (length + 1) * stride4;
+  const sums = new Float64Array(lines.length * rowStride);
+  const invAlpha = 1 / ALPHA_SCALE;
+  const offsets =
+    (vertical ? colOffsets : rowOffsets) ? new Int32Array(length) : null;
   for (let k = 0; k < lines.length; k++) {
     const line = lines[k],
-      base = k * (length + 1) * (CHANNELS + 1);
-    for (let p = 0; p < length; p++) {
-      const o = offset
-        ? vertical
-          ? offset(line, p)
-          : offset(p, line)
-        : (vertical ? p * width + line : line * width + p) * STRIDE;
-      const alpha = data[o + CHANNELS] / ALPHA_SCALE;
-      const at = base + (p + 1) * (CHANNELS + 1),
-        previous = base + p * (CHANNELS + 1);
-      if (alpha === 0) {
-        sums[at] = sums[previous];
-        sums[at + 1] = sums[previous + 1];
-        sums[at + 2] = sums[previous + 2];
-        sums[at + CHANNELS] = sums[previous + CHANNELS];
-        continue;
+      base = k * rowStride;
+    let sr = 0,
+      sg = 0,
+      sb = 0,
+      sq = 0;
+    if (offsets) {
+      if (vertical) colOffsets!(line, offsets);
+      else rowOffsets!(line, offsets);
+      for (let p = 0; p < length; p++) {
+        const o = offsets[p];
+        const a = data[o + CHANNELS];
+        if (a === 255) {
+          const red = data[o],
+            green = data[o + 1],
+            blue = data[o + 2];
+          sr += red;
+          sg += green;
+          sb += blue;
+          sq += red * red + green * green + blue * blue;
+        } else if (a !== 0) {
+          const alpha = a * invAlpha;
+          const red = data[o] * alpha,
+            green = data[o + 1] * alpha,
+            blue = data[o + 2] * alpha;
+          sr += red;
+          sg += green;
+          sb += blue;
+          sq += red * red + green * green + blue * blue;
+        }
+        const at = base + (p + 1) * stride4;
+        sums[at] = sr;
+        sums[at + 1] = sg;
+        sums[at + 2] = sb;
+        sums[at + 3] = sq;
       }
-      const red = data[o] * alpha,
-        green = data[o + 1] * alpha,
-        blue = data[o + 2] * alpha;
-      sums[at] = sums[previous] + red;
-      sums[at + 1] = sums[previous + 1] + green;
-      sums[at + 2] = sums[previous + 2] + blue;
-      let square = 0;
-      square += red * red;
-      square += green * green;
-      square += blue * blue;
-      sums[at + CHANNELS] = sums[previous + CHANNELS] + square;
+    } else if (!offset) {
+      const pStride = vertical ? width * STRIDE : STRIDE;
+      let o = (vertical ? line : line * width) * STRIDE;
+      for (let p = 0; p < length; p++, o += pStride) {
+        const a = data[o + CHANNELS];
+        if (a === 255) {
+          const red = data[o],
+            green = data[o + 1],
+            blue = data[o + 2];
+          sr += red;
+          sg += green;
+          sb += blue;
+          sq += red * red + green * green + blue * blue;
+        } else if (a !== 0) {
+          const alpha = a * invAlpha;
+          const red = data[o] * alpha,
+            green = data[o + 1] * alpha,
+            blue = data[o + 2] * alpha;
+          sr += red;
+          sg += green;
+          sb += blue;
+          sq += red * red + green * green + blue * blue;
+        }
+        const at = base + (p + 1) * stride4;
+        sums[at] = sr;
+        sums[at + 1] = sg;
+        sums[at + 2] = sb;
+        sums[at + 3] = sq;
+      }
+    } else {
+      for (let p = 0; p < length; p++) {
+        const o = vertical ? offset(line, p) : offset(p, line);
+        const a = data[o + CHANNELS];
+        if (a === 255) {
+          const red = data[o],
+            green = data[o + 1],
+            blue = data[o + 2];
+          sr += red;
+          sg += green;
+          sb += blue;
+          sq += red * red + green * green + blue * blue;
+        } else if (a !== 0) {
+          const alpha = a * invAlpha;
+          const red = data[o] * alpha,
+            green = data[o + 1] * alpha,
+            blue = data[o + 2] * alpha;
+          sr += red;
+          sg += green;
+          sb += blue;
+          sq += red * red + green * green + blue * blue;
+        }
+        const at = base + (p + 1) * stride4;
+        sums[at] = sr;
+        sums[at + 1] = sg;
+        sums[at + 2] = sb;
+        sums[at + 3] = sq;
+      }
     }
   }
   return { length, lines, sums };
@@ -152,25 +221,74 @@ function stripShifts(
   const low = -Math.floor((pitch - 1) * HALF),
     high = Math.floor(pitch * HALF);
   const shifts: number[] = [];
-  const positions = new Float64Array(cells + 1);
+  const lineStride = (length + 1) * (CHANNELS + 1);
+  let allInteger = true;
+  for (let i = 0; i <= cells; i++) {
+    if (!Number.isInteger(cuts[i])) {
+      allInteger = false;
+      break;
+    }
+  }
+  const intPos = allInteger ? new Int32Array(cells + 1) : null;
+  const pos4 = allInteger ? new Int32Array(cells + 1) : null;
+  const invCounts = allInteger ? new Float64Array(cells) : null;
+  const positions = allInteger ? null : new Float64Array(cells + 1);
   let energy = 0;
   for (let k = 0; k + 1 < across.length; k++) {
     const from = anchor ? Math.ceil(anchor[k] + ANTI_PHASE_FROM * pitch) : low,
       to = anchor ? Math.floor(anchor[k] + ANTI_PHASE_TO * pitch) : high;
     const first = lineIndex(lines, across[k]),
       last = lineIndex(lines, across[k + 1]);
+    let stripTotalSq = 0;
+    if (allInteger) {
+      for (let line = first; line < last; line++)
+        stripTotalSq += sums[line * lineStride + length * 4 + 3];
+    }
     let best = from,
       least = Infinity;
     for (let shift = from; shift <= to; shift++) {
-      for (let i = 1; i <= cells; i++) {
-        const at = i === cells ? length : Math.max(0, Math.min(length, cuts[i] + shift));
-        positions[i] = Math.max(positions[i - 1], at);
-      }
       let sum = 0;
-      for (let line = first; line < last; line++) {
-        const base = line * (length + 1) * (CHANNELS + 1);
-        for (let i = 1; i <= cells; i++)
-          sum += intervalEnergy(sums, base, positions[i - 1], positions[i]);
+      if (allInteger) {
+        let prev = 0;
+        intPos![0] = 0;
+        pos4![0] = 0;
+        for (let i = 1; i <= cells; i++) {
+          let at = i === cells ? length : cuts[i] + shift;
+          if (at < 0) at = 0;
+          else if (at > length) at = length;
+          if (at < prev) at = prev;
+          intPos![i] = at;
+          pos4![i] = at << 2;
+          const count = at - prev;
+          invCounts![i - 1] = count > 0 ? 1 / count : 0;
+          prev = at;
+        }
+        let explained = 0;
+        for (let line = first; line < last; line++) {
+          const base = line * lineStride;
+          if (sums[base + (length << 2) + 3] === 0) continue;
+          for (let i = 0; i < cells; i++) {
+            const inv = invCounts![i];
+            if (inv === 0) continue;
+            const s = base + pos4![i];
+            const e = base + pos4![i + 1];
+            const r = sums[e] - sums[s];
+            const g = sums[e + 1] - sums[s + 1];
+            const b = sums[e + 2] - sums[s + 2];
+            explained += (r * r + g * g + b * b) * inv;
+          }
+        }
+        sum = stripTotalSq - explained;
+      } else {
+        for (let i = 1; i <= cells; i++) {
+          const at = i === cells ? length : Math.max(0, Math.min(length, cuts[i] + shift));
+          positions![i] = Math.max(positions![i - 1], at);
+        }
+        for (let line = first; line < last; line++) {
+          const base = line * lineStride;
+          for (let i = 1; i <= cells; i++)
+            sum += intervalEnergy(sums, base, positions![i - 1], positions![i]);
+        }
       }
       const nearer = !anchor && Math.abs(shift) < Math.abs(best);
       if (sum < least - TIE || (sum <= least + TIE && nearer)) {

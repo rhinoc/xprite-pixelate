@@ -282,16 +282,20 @@ function shiftedReadings(
   });
 }
 
-function readingOf(
+interface ArbitrationBounds {
+  passthrough: number;
+  score: number;
+}
+
+function unshiftedReadingOf(
   strips: StripImage,
   described: DescribedImage,
   grid: PixelGridAnalysis,
   cutsX: number[],
   cutsY: number[],
-  shifted: () => readonly ShiftedReading[],
 ): Reading {
   const placed = placedReading(strips.image, described, grid, cutsX, cutsY);
-  let best: Reading = {
+  return {
     cuts: placed.cuts,
     length: placed.length,
     twin: descriptionLength(described, placed.twin()),
@@ -299,6 +303,18 @@ function readingOf(
     frame: () => described,
     sampling: strips.image.sampling,
   };
+}
+
+function applyShiftedReadings(
+  base: Reading,
+  grid: PixelGridAnalysis,
+  cutsX: number[],
+  cutsY: number[],
+  shifted: () => readonly ShiftedReading[],
+  bounds?: ArbitrationBounds,
+): { reading: Reading; exact: boolean } {
+  let best = base;
+  let exact = true;
   const cuts = {
     cutsX,
     cutsY,
@@ -319,21 +335,55 @@ function readingOf(
     const optimistic = phaseScore(reading),
       incumbent = phaseScore(best);
     if (optimistic >= incumbent) continue;
+    // When called from arbitrateGrids: if this reading can neither lower passthrough nor beat the
+    // best known global score even with zero chance evidence, skip measuring chance evidence.
+    if (bounds && reading.length >= bounds.passthrough && optimistic >= bounds.score) {
+      exact = false;
+      continue;
+    }
     const canBound =
       Number.isFinite(reading.length) &&
       Number.isFinite(reading.twin) &&
       Number.isFinite(optimistic) &&
       Number.isFinite(incumbent);
+    const globalCanBound =
+      canBound &&
+      bounds !== undefined &&
+      reading.length >= bounds.passthrough &&
+      Number.isFinite(bounds.score);
+    const effectiveCeiling = globalCanBound ? Math.min(incumbent, bounds!.score) : incumbent;
     reading.chance = chance(
       canBound
         ? (lowerBound) =>
             phaseScore({ length: reading.length, twin: reading.twin, chance: lowerBound }) >=
-            incumbent
+            effectiveCeiling
         : undefined,
     );
+    if (globalCanBound && reading.chance === Infinity && effectiveCeiling < incumbent) exact = false;
     if (phaseScore(reading) < incumbent) best = reading;
   }
-  return best;
+  return { reading: best, exact };
+}
+
+/**
+ * When Pass 1 (placed readings) already finds a strongly phase-locked grid, non-coarser proposals
+ * that trail far behind do not need strip-shift / phase-field searches. Coarser proposals are
+ * always allowed to run shifted models because a drifted or block-reset grid can look locked at a
+ * finer octave before straightening.
+ */
+const STRONG_PLACED_EVIDENCE = 0.2;
+const STRONG_PLACED_MARGIN = 0.15;
+const STRONG_PLACED_SHIFT_WINDOW = 0.3;
+const COARSER_CELL_RATIO = 0.85;
+
+interface AdmittedProposal {
+  grid: PixelGridAnalysis;
+  cutsX: number[];
+  cutsY: number[];
+  columns: number;
+  rows: number;
+  geometry: string;
+  key: string;
 }
 
 /** Reuse one evaluation view's descriptions and distinct readings during Auto's decision. */
@@ -341,6 +391,7 @@ export class GridEvidenceReader {
   private readonly described: DescribedImage;
   private readonly strips: StripImage;
   private readonly pixels: number;
+  private readonly placedReadings = new Map<string, Reading>();
   private readonly readings = new Map<string, Reading>();
 
   constructor(private readonly image: PixelBuffer) {
@@ -349,11 +400,9 @@ export class GridEvidenceReader {
     this.pixels = pixelLength(this.described);
   }
 
-  read(grids: readonly PixelGridAnalysis[]): { readings: GridEvidence[]; pixels: number } {
-    const { image, described, strips } = this;
+  private admit(grids: readonly PixelGridAnalysis[]): AdmittedProposal[] {
+    const { image } = this;
     const seen = new Set<string>();
-    const readings: GridEvidence[] = [];
-    // Admission is scoped to geometry; every model of admitted cuts is evaluated.
     const ordered = grids
       .map((grid) => {
         const { cutsX, cutsY } = cutsOf(image, grid);
@@ -372,16 +421,7 @@ export class GridEvidenceReader {
           a.grid.offsetX - b.grid.offsetX ||
           a.grid.offsetY - b.grid.offsetY,
       );
-    // Only pending models of the same geometry need shared auxiliary descriptions. Release
-    // those once both models are read; persistent readings retain only their winning frame.
-    const pending = new Map<string, Set<string>>();
-    const corrections = new Map<string, readonly ShiftedReading[]>();
-    for (const { geometry, key } of ordered) {
-      if (this.readings.has(key)) continue;
-      const models = pending.get(geometry) ?? new Set<string>();
-      models.add(key);
-      pending.set(geometry, models);
-    }
+    const admitted: AdmittedProposal[] = [];
     const admittedGeometries = new Set<string>();
     let bestConfidence = -Infinity;
     for (const { grid, cutsX, cutsY, geometry, key } of ordered) {
@@ -393,15 +433,61 @@ export class GridEvidenceReader {
       seen.add(key);
       if (
         !admittedGeometries.has(geometry) &&
-        readings.length > 0 &&
+        admitted.length > 0 &&
         bestConfidence >= STRONG_GRID_CONFIDENCE &&
         bestConfidence - grid.confidence >= DISTINCT_GEOMETRY_CONFIDENCE_GAP
       )
         continue;
       admittedGeometries.add(geometry);
+      admitted.push({ grid, cutsX, cutsY, columns, rows, geometry, key });
+      bestConfidence = Math.max(bestConfidence, grid.confidence);
+    }
+    return admitted;
+  }
+
+  private toEvidence(proposal: AdmittedProposal, reading: Reading): GridEvidence {
+    const { grid, columns, rows } = proposal;
+    const { cuts, length, twin, chance, frame, sampling } = reading;
+    return {
+      grid: {
+        ...grid,
+        width: columns,
+        height: rows,
+        cutsX: [...cuts.cutsX],
+        cutsY: [...cuts.cutsY],
+        sampling,
+      },
+      length,
+      twin,
+      chance,
+      frame,
+    };
+  }
+
+  read(grids: readonly PixelGridAnalysis[]): { readings: GridEvidence[]; pixels: number } {
+    const { described, strips } = this;
+    const admitted = this.admit(grids);
+    // Only pending models of the same geometry need shared auxiliary descriptions. Release
+    // those once both models are read; persistent readings retain only their winning frame.
+    const pending = new Map<string, Set<string>>();
+    const corrections = new Map<string, readonly ShiftedReading[]>();
+    for (const { geometry, key } of admitted) {
+      if (this.readings.has(key)) continue;
+      const models = pending.get(geometry) ?? new Set<string>();
+      models.add(key);
+      pending.set(geometry, models);
+    }
+    const readings: GridEvidence[] = [];
+    for (const proposal of admitted) {
+      const { grid, cutsX, cutsY, geometry, key } = proposal;
       let reading = this.readings.get(key);
       if (!reading) {
-        reading = readingOf(strips, described, grid, cutsX, cutsY, () => {
+        let base = this.placedReadings.get(key);
+        if (!base) {
+          base = unshiftedReadingOf(strips, described, grid, cutsX, cutsY);
+          this.placedReadings.set(key, base);
+        }
+        reading = applyShiftedReadings(base, grid, cutsX, cutsY, () => {
           if (grid.placed) return [];
           let shifted = corrections.get(geometry);
           if (!shifted) {
@@ -409,30 +495,161 @@ export class GridEvidenceReader {
             if (pending.get(geometry)!.size > 1) corrections.set(geometry, shifted);
           }
           return shifted;
-        });
+        }).reading;
         this.readings.set(key, reading);
         const models = pending.get(geometry)!;
         models.delete(key);
         if (!models.size) corrections.delete(geometry);
       }
-      const { cuts, length, twin, chance, frame, sampling } = reading;
-      readings.push({
-        grid: {
-          ...grid,
-          width: columns,
-          height: rows,
-          cutsX: [...cuts.cutsX],
-          cutsY: [...cuts.cutsY],
-          sampling,
-        },
-        length,
-        twin,
-        chance,
-        frame,
-      });
-      bestConfidence = Math.max(bestConfidence, grid.confidence);
+      readings.push(this.toEvidence(proposal, reading));
     }
     return { readings, pixels: this.pixels };
+  }
+
+  /**
+   * Two-pass arbitration: evaluate cheap placed readings first to tighten passthrough and global
+   * score bounds before running expensive strip-shift / phase-field / chance-evidence searches.
+   */
+  arbitrate(grids: readonly PixelGridAnalysis[]): ArbitratedGrid | null {
+    const { described, strips } = this;
+    const admitted = this.admit(grids);
+    if (!admitted.length) return null;
+
+    // Pass 1: placed readings (or cached full readings) for every admitted candidate.
+    const pass1: { proposal: AdmittedProposal; reading: Reading; complete: boolean }[] = [];
+    let passthrough = this.pixels;
+    for (const proposal of admitted) {
+      const { grid, cutsX, cutsY, key } = proposal;
+      const cached = this.readings.get(key);
+      if (cached) {
+        pass1.push({ proposal, reading: cached, complete: true });
+        passthrough = Math.min(passthrough, Math.max(cached.length, cached.twin - cached.chance));
+        continue;
+      }
+      let base = this.placedReadings.get(key);
+      if (!base) {
+        base = unshiftedReadingOf(strips, described, grid, cutsX, cutsY);
+        this.placedReadings.set(key, base);
+      }
+      const complete = !!grid.placed;
+      if (complete) this.readings.set(key, base);
+      pass1.push({ proposal, reading: base, complete });
+      passthrough = Math.min(passthrough, Math.max(base.length, base.twin));
+    }
+
+    let bestPlaced: { proposal: AdmittedProposal; reading: Reading } | null = null;
+    let bestScore = passthrough - NULL_MARGIN;
+    for (const entry of [...pass1].sort((a, b) => phaseScore(a.reading) - phaseScore(b.reading))) {
+      const phase = phaseScore(entry.reading);
+      if (phase >= bestScore) break;
+      const { cutsX, cutsY } = entry.reading.cuts;
+      const total = phase + octaveShortfall(entry.reading.frame(), cutsX, cutsY);
+      if (total < bestScore) {
+        bestPlaced = { proposal: entry.proposal, reading: entry.reading };
+        bestScore = total;
+      }
+    }
+
+    const strongPlaced =
+      bestPlaced !== null &&
+      bestPlaced.reading.twin - bestPlaced.reading.length >= STRONG_PLACED_EVIDENCE &&
+      bestScore < passthrough - NULL_MARGIN - STRONG_PLACED_MARGIN;
+
+    // Pass 2: evaluate shifted models for candidates that can still compete.
+    // Under a strongly locked placed winner, keep at most the best placed candidate per
+    // (columns, rows) size within the shift window so duplicate offsets do not repeat shifts.
+    const bestPlacedKeyBySize = new Map<string, { key: string; score: number }>();
+    if (strongPlaced) {
+      for (const entry of pass1) {
+        if (entry.complete) continue;
+        const sizeKey = `${entry.proposal.columns}x${entry.proposal.rows}`;
+        const ps = phaseScore(entry.reading);
+        const prev = bestPlacedKeyBySize.get(sizeKey);
+        if (!prev || ps < prev.score) bestPlacedKeyBySize.set(sizeKey, { key: entry.proposal.key, score: ps });
+      }
+    }
+    const pending = new Map<string, Set<string>>();
+    const corrections = new Map<string, readonly ShiftedReading[]>();
+    const needShift = new Set<string>();
+    for (const entry of pass1) {
+      if (entry.complete) continue;
+      if (
+        strongPlaced &&
+        entry.proposal.columns >= bestPlaced!.proposal.columns * COARSER_CELL_RATIO &&
+        entry.proposal.rows >= bestPlaced!.proposal.rows * COARSER_CELL_RATIO &&
+        (phaseScore(entry.reading) > bestScore + STRONG_PLACED_SHIFT_WINDOW ||
+          bestPlacedKeyBySize.get(`${entry.proposal.columns}x${entry.proposal.rows}`)?.key !==
+            entry.proposal.key)
+      )
+        continue;
+      const { geometry, key } = entry.proposal;
+      needShift.add(key);
+      const models = pending.get(geometry) ?? new Set<string>();
+      models.add(key);
+      pending.set(geometry, models);
+    }
+
+    const bounds: ArbitrationBounds = { passthrough, score: bestScore };
+    const readings: GridEvidence[] = [];
+    for (const entry of pass1) {
+      const { proposal } = entry;
+      let reading = entry.reading;
+      if (needShift.has(proposal.key)) {
+        const { grid, cutsX, cutsY, geometry, key } = proposal;
+        const result = applyShiftedReadings(
+          reading,
+          grid,
+          cutsX,
+          cutsY,
+          () => {
+            let shifted = corrections.get(geometry);
+            if (!shifted) {
+              shifted = shiftedReadings(strips, cutsX, cutsY);
+              if (pending.get(geometry)!.size > 1) corrections.set(geometry, shifted);
+            }
+            return shifted;
+          },
+          bounds,
+        );
+        reading = result.reading;
+        if (result.exact) this.readings.set(key, reading);
+        const models = pending.get(geometry)!;
+        models.delete(key);
+        if (!models.size) corrections.delete(geometry);
+        bounds.passthrough = Math.min(
+          bounds.passthrough,
+          Math.max(reading.length, reading.twin - reading.chance),
+        );
+        bounds.score = Math.min(bounds.score, bounds.passthrough - NULL_MARGIN);
+      }
+      readings.push(this.toEvidence(proposal, reading));
+    }
+
+    let finalPassthrough = this.pixels;
+    for (const reading of readings)
+      finalPassthrough = Math.min(
+        finalPassthrough,
+        Math.max(reading.length, reading.twin - reading.chance),
+      );
+    let best: GridEvidence | null = null;
+    let score = finalPassthrough - NULL_MARGIN;
+    for (const reading of [...readings].sort((a, b) => phaseScore(a) - phaseScore(b))) {
+      const phase = phaseScore(reading);
+      if (phase >= score) break;
+      const { cutsX, cutsY } = reading.grid;
+      const total = phase + octaveShortfall(reading.frame(), cutsX!, cutsY!);
+      if (total < score) {
+        best = reading;
+        score = total;
+      }
+    }
+    if (!best) return null;
+    const share = Math.max(0, Math.min(1, (best.twin - best.length) / best.twin));
+    return {
+      grid: { ...best.grid, confidence: Math.max(best.grid.confidence, share), reliable: true },
+      length: best.length,
+      score,
+    };
   }
 }
 
@@ -446,29 +663,5 @@ export function arbitrateGrids(
   grids: readonly PixelGridAnalysis[],
   evidence = new GridEvidenceReader(image),
 ): ArbitratedGrid | null {
-  const { readings, pixels } = evidence.read(grids);
-  let passthrough = pixels;
-  for (const reading of readings)
-    passthrough = Math.min(passthrough, Math.max(reading.length, reading.twin - reading.chance));
-  let best: GridEvidence | null = null;
-  let score = passthrough - NULL_MARGIN;
-  // The octave shortfall only adds to a score, so readings are checked best phase score first
-  // and the search stops at the first that cannot win even without it.
-  for (const reading of [...readings].sort((a, b) => phaseScore(a) - phaseScore(b))) {
-    const phase = phaseScore(reading);
-    if (phase >= score) break;
-    const { cutsX, cutsY } = reading.grid;
-    const total = phase + octaveShortfall(reading.frame(), cutsX!, cutsY!);
-    if (total < score) {
-      best = reading;
-      score = total;
-    }
-  }
-  if (!best) return null;
-  const share = Math.max(0, Math.min(1, (best.twin - best.length) / best.twin));
-  return {
-    grid: { ...best.grid, confidence: Math.max(best.grid.confidence, share), reliable: true },
-    length: best.length,
-    score,
-  };
+  return evidence.arbitrate(grids);
 }

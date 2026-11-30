@@ -1,5 +1,6 @@
 import type { PixelBuffer } from "./base.ts";
 import { pixelGridCuts } from "./grid.ts";
+import { imageStepProfiles } from "./grid-step-profiles.ts";
 import { PixelationAlgorithm, type PixelGridAnalysis } from "./types.ts";
 
 /**
@@ -20,10 +21,6 @@ import { PixelationAlgorithm, type PixelGridAnalysis } from "./types.ts";
  * for itself, so a path wins only where the art does not keep one pitch. A path already sits on
  * the edges, so it is read as placed, without strip shifts or a phase field.
  */
-const STRIDE = 4;
-const CHANNELS = 4;
-const ALPHA_CHANNEL = 3;
-const ALPHA_SCALE = 255;
 const MIN_WIDTH = 0.75;
 const MAX_WIDTH = 1.25;
 const PITCH_WEIGHT = 10;
@@ -40,37 +37,6 @@ const MIN_CELLS = 8;
 const PITCH_TOLERANCE = 0.5;
 /** Paths proposed at most: each costs a reading. */
 const MAX_PATHS = 3;
-
-/** Colour step into every column and row, summed over the image (premultiplied RGB and alpha). */
-function stepProfiles(image: PixelBuffer): { x: Float64Array; y: Float64Array } {
-  const { width, height, data } = image;
-  const x = new Float64Array(width),
-    y = new Float64Array(height);
-  let above = new Float64Array(width * CHANNELS),
-    current = new Float64Array(width * CHANNELS);
-  for (let row = 0; row < height; row++) {
-    for (let column = 0, o = row * width * STRIDE; column < width; column++, o += STRIDE) {
-      const alpha = data[o + ALPHA_CHANNEL] / ALPHA_SCALE,
-        at = column * CHANNELS;
-      current[at] = data[o] * alpha;
-      current[at + 1] = data[o + 1] * alpha;
-      current[at + 2] = data[o + 2] * alpha;
-      current[at + ALPHA_CHANNEL] = data[o + ALPHA_CHANNEL];
-    }
-    for (let column = 0, at = 0; column < width; column++, at += CHANNELS) {
-      let right = 0,
-        down = 0;
-      for (let c = 0; c < CHANNELS; c++) {
-        if (column) right += Math.abs(current[at + c] - current[at - CHANNELS + c]);
-        if (row) down += Math.abs(current[at + c] - above[at + c]);
-      }
-      x[column] += right;
-      y[row] += down;
-    }
-    [above, current] = [current, above];
-  }
-  return { x, y };
-}
 
 /** The cuts of one axis along its step profile at `pitch`; null when the axis has no content. */
 export function edgePath(profile: Float64Array, pitch: number): number[] | null {
@@ -165,7 +131,7 @@ export function edgePathGrids(
     if (pitches.length === MAX_PATHS) break;
   }
   if (!pitches.length) return [];
-  const profiles = stepProfiles(image);
+  const profiles = imageStepProfiles(image);
   const grids: PixelGridAnalysis[] = [];
   const seen = new Set<string>();
   for (const { x, y, confidence } of pitches) {

@@ -76,15 +76,25 @@ function lineSteps(image: PixelBuffer, horizontal: boolean) {
         values = new Float64Array(length - 1);
         const stride = horizontal ? STRIDE : width * STRIDE;
         let a = (horizontal ? line * width : line) * STRIDE;
+        const invAlpha = 1 / ALPHA_SCALE;
         for (let i = 0; i + 1 < length; i++) {
           const b = a + stride;
-          const alphaA = data[a + ALPHA_CHANNEL] / ALPHA_SCALE,
-            alphaB = data[b + ALPHA_CHANNEL] / ALPHA_SCALE;
-          let step = Math.abs(data[a + ALPHA_CHANNEL] - data[b + ALPHA_CHANNEL]);
-          step += Math.abs(data[a] * alphaA - data[b] * alphaB);
-          step += Math.abs(data[a + 1] * alphaA - data[b + 1] * alphaB);
-          step += Math.abs(data[a + 2] * alphaA - data[b + 2] * alphaB);
-          values[i] = step;
+          const aa = data[a + ALPHA_CHANNEL];
+          const ab = data[b + ALPHA_CHANNEL];
+          if (aa === 255 && ab === 255) {
+            values[i] =
+              Math.abs(data[a] - data[b]) +
+              Math.abs(data[a + 1] - data[b + 1]) +
+              Math.abs(data[a + 2] - data[b + 2]);
+          } else {
+            const alphaA = aa * invAlpha,
+              alphaB = ab * invAlpha;
+            values[i] =
+              Math.abs(aa - ab) +
+              Math.abs(data[a] * alphaA - data[b] * alphaB) +
+              Math.abs(data[a + 1] * alphaA - data[b + 1] * alphaB) +
+              Math.abs(data[a + 2] * alphaA - data[b + 2] * alphaB);
+          }
           a = b;
         }
         cached.set(line, values);
@@ -96,17 +106,44 @@ function lineSteps(image: PixelBuffer, horizontal: boolean) {
   return { lines, length: length - 1, steps };
 }
 
+/** O(n) in-place quickselect returning the k-th smallest element of `arr[0..len-1]`. */
+function quickselect(arr: Float64Array, len: number, k: number): number {
+  let left = 0;
+  let right = len - 1;
+  while (left < right) {
+    const mid = (left + right) >> 1;
+    const pivot = arr[mid];
+    let i = left;
+    let j = right;
+    while (i <= j) {
+      while (arr[i] < pivot) i++;
+      while (arr[j] > pivot) j--;
+      if (i <= j) {
+        const tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+        i++;
+        j--;
+      }
+    }
+    if (k <= j) right = j;
+    else if (k >= i) left = i;
+    else return arr[k];
+  }
+  return arr[k];
+}
+
 /** Histogram, in BIN-wide bins, of the distances between boundaries of the same line. */
 function boundaryDistances(image: PixelBuffer, horizontal: boolean): Float64Array {
   const { lines, length, steps } = lineSteps(image, horizontal);
   const histogram = new Float64Array(Math.ceil(MAX_DISTANCE / BIN) + 1);
-  const positive = steps.filter((step) => step > 0).sort();
-  if (!positive.length) return histogram;
-  const threshold = Math.max(
-    EDGE_FLOOR,
-    EDGE_SHARE *
-      positive[Math.min(positive.length - 1, Math.floor(EDGE_QUANTILE * positive.length))],
-  );
+  let posCount = 0;
+  for (let i = 0; i < steps.length; i++) if (steps[i] > 0) posCount++;
+  if (!posCount) return histogram;
+  const positive = new Float64Array(posCount);
+  for (let i = 0, p = 0; i < steps.length; i++) if (steps[i] > 0) positive[p++] = steps[i];
+  const quantileIndex = Math.min(posCount - 1, Math.floor(EDGE_QUANTILE * posCount));
+  const threshold = Math.max(EDGE_FLOOR, EDGE_SHARE * quickselect(positive, posCount, quantileIndex));
   const boundaries: number[] = [];
   for (let k = 0; k < lines; k++) {
     const row = k * length;

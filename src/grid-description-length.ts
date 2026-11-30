@@ -147,13 +147,24 @@ function contentOf(image: GridImageView): { content: GridImageView; left: number
   while (row(top)) top++;
   while (row(bottom - 1)) bottom--;
   if (right - left === width && bottom - top === height) return { content: image, left, top };
+  const cropWidth = right - left;
+  const parentRowOffsets = image.rowOffsets;
+  let cropRowOffsets: ((y: number, out: Int32Array) => void) | undefined;
+  if (parentRowOffsets) {
+    const fullRow = new Int32Array(width);
+    cropRowOffsets = (y, out) => {
+      parentRowOffsets(y + top, fullRow);
+      out.set(fullRow.subarray(left, left + cropWidth));
+    };
+  }
   const content: GridImageView = {
-    width: right - left,
+    width: cropWidth,
     height: bottom - top,
     data,
     offset: offset
       ? (x, y) => offset(x + left, y + top)
       : (x, y) => ((y + top) * width + x + left) * STRIDE,
+    rowOffsets: cropRowOffsets,
   };
   return { content, left, top };
 }
@@ -174,17 +185,69 @@ export function describedLines(lines: number, length: number): Int32Array {
 
 export function describeImage(input: GridImageView): DescribedImage {
   const { content: image, left, top } = contentOf(input);
-  const { width, height, data, offset } = image;
+  const { width, height, data, offset, rowOffsets } = image;
   const lines = describedLines(height, width);
   const count = lines.length;
   const values = new Float64Array(count * width * CHANNELS);
-  for (let r = 0; r < count; r++)
-    for (let x = 0; x < width; x++) {
-      const o = offset ? offset(x, lines[r]) : (lines[r] * width + x) * STRIDE,
-        v = (r * width + x) * CHANNELS;
-      const alpha = data[o + ALPHA_CHANNEL] / ALPHA_SCALE;
-      for (let c = 0; c < CHANNELS; c++) values[v + c] = data[o + c] * alpha;
+  const invAlpha = 1 / ALPHA_SCALE;
+  if (rowOffsets) {
+    const offsets = new Int32Array(width);
+    for (let r = 0; r < count; r++) {
+      rowOffsets(lines[r], offsets);
+      let v = r * width * CHANNELS;
+      for (let x = 0; x < width; x++, v += CHANNELS) {
+        const o = offsets[x];
+        const a = data[o + ALPHA_CHANNEL];
+        if (a === 255) {
+          values[v] = data[o];
+          values[v + 1] = data[o + 1];
+          values[v + 2] = data[o + 2];
+        } else if (a !== 0) {
+          const alpha = a * invAlpha;
+          values[v] = data[o] * alpha;
+          values[v + 1] = data[o + 1] * alpha;
+          values[v + 2] = data[o + 2] * alpha;
+        }
+      }
     }
+  } else if (!offset) {
+    for (let r = 0; r < count; r++) {
+      let o = lines[r] * width * STRIDE;
+      let v = r * width * CHANNELS;
+      for (let x = 0; x < width; x++, o += STRIDE, v += CHANNELS) {
+        const a = data[o + ALPHA_CHANNEL];
+        if (a === 255) {
+          values[v] = data[o];
+          values[v + 1] = data[o + 1];
+          values[v + 2] = data[o + 2];
+        } else if (a !== 0) {
+          const alpha = a * invAlpha;
+          values[v] = data[o] * alpha;
+          values[v + 1] = data[o + 1] * alpha;
+          values[v + 2] = data[o + 2] * alpha;
+        }
+      }
+    }
+  } else {
+    for (let r = 0; r < count; r++) {
+      const y = lines[r];
+      let v = r * width * CHANNELS;
+      for (let x = 0; x < width; x++, v += CHANNELS) {
+        const o = offset(x, y);
+        const a = data[o + ALPHA_CHANNEL];
+        if (a === 255) {
+          values[v] = data[o];
+          values[v + 1] = data[o + 1];
+          values[v + 2] = data[o + 2];
+        } else if (a !== 0) {
+          const alpha = a * invAlpha;
+          values[v] = data[o] * alpha;
+          values[v + 1] = data[o + 1] * alpha;
+          values[v + 2] = data[o + 2] * alpha;
+        }
+      }
+    }
+  }
   const samples = count * width * CHANNELS;
   return { content: image, left, top, lines, values, samples, parameter: Math.log(samples) / 2 };
 }
@@ -302,29 +365,62 @@ function cellMoments(
 ): CellMoments {
   const { content: image, lines, values } = described;
   const { width } = image;
+  const rowStride = width * CHANNELS;
   const across = cutsX.length - 1,
     down = cutsY.length - 1,
     cells = across * down;
   const counts = new Float64Array(cells),
     means = new Float64Array(cells * CHANNELS),
     slopes = new Float64Array(cells);
+  // Precompute per-column horizontal coordinate sums (Cartesian product -> mxy === 0).
+  const colLefts = new Int32Array(across);
+  const colRights = new Int32Array(across);
+  const colSx1 = new Float64Array(across);
+  const colMxx1 = new Float64Array(across);
+  for (let i = 0; i < across; i++) {
+    const left = Math.trunc(cutsX[i]);
+    const right = Math.trunc(cutsX[i + 1]);
+    colLefts[i] = left;
+    colRights[i] = right;
+    const cols = right - left;
+    if (cols <= 0) continue;
+    const dx = left - cutsX[i];
+    const sx1 = cols * dx + (cols * (cols - 1)) * 0.5;
+    const sxx1 =
+      cols * dx * dx + dx * cols * (cols - 1) + ((cols - 1) * cols * (2 * cols - 1)) / 6;
+    colSx1[i] = sx1;
+    colMxx1[i] = sxx1 - (sx1 * sx1) / cols;
+  }
   let flat = 0,
     first = 0;
   for (let j = 0; j < down; j++) {
+    const cutY = cutsY[j];
     const bottom = Math.trunc(cutsY[j + 1]);
     let last = first;
     while (last < lines.length && lines[last] < bottom) last++;
+    const rowsInCell = last - first;
+    if (rowsInCell <= 0) {
+      first = last;
+      continue;
+    }
+    let sy1 = 0,
+      syy1 = 0;
+    for (let r = first; r < last; r++) {
+      const ly = lines[r] - cutY;
+      sy1 += ly;
+      syy1 += ly * ly;
+    }
+    const myy1 = syy1 - (sy1 * sy1) / rowsInCell;
+    const meanY = sy1 / rowsInCell;
     for (let i = 0; i < across; i++) {
-      const cell = j * across + i,
-        left = Math.trunc(cutsX[i]),
-        right = Math.trunc(cutsX[i + 1]);
-      let n = 0,
-        sx = 0,
-        sy = 0,
-        sxx = 0,
-        syy = 0,
-        sxy = 0,
-        squares = 0,
+      const left = colLefts[i],
+        right = colRights[i];
+      const cols = right - left;
+      if (cols <= 0) continue;
+      const cell = j * across + i;
+      const cutX = cutsX[i];
+      const n = rowsInCell * cols;
+      let squares = 0,
         sr = 0,
         sg = 0,
         sb = 0,
@@ -335,66 +431,60 @@ function cellMoments(
         sgy = 0,
         sby = 0;
       for (let r = first; r < last; r++) {
-        const ly = lines[r] - cutsY[j],
-          row = r * width * CHANNELS;
-        for (let x = left; x < right; x++) {
-          const lx = x - cutsX[i],
-            at = row + x * CHANNELS,
-            red = values[at],
+        const ly = lines[r] - cutY;
+        let at = r * rowStride + left * CHANNELS;
+        let rowR = 0,
+          rowG = 0,
+          rowB = 0;
+        for (let x = left; x < right; x++, at += CHANNELS) {
+          const lx = x - cutX;
+          const red = values[at],
             green = values[at + 1],
             blue = values[at + 2];
-          n++;
-          sx += lx;
-          sy += ly;
-          sxx += lx * lx;
-          syy += ly * ly;
-          sxy += lx * ly;
-          sr += red;
+          rowR += red;
+          rowG += green;
+          rowB += blue;
           srx += red * lx;
-          sry += red * ly;
-          squares += red * red;
-          sg += green;
           sgx += green * lx;
-          sgy += green * ly;
-          squares += green * green;
-          sb += blue;
           sbx += blue * lx;
-          sby += blue * ly;
-          squares += blue * blue;
+          squares += red * red + green * green + blue * blue;
         }
+        sr += rowR;
+        sg += rowG;
+        sb += rowB;
+        sry += rowR * ly;
+        sgy += rowG * ly;
+        sby += rowB * ly;
       }
-      if (!n) continue;
       counts[cell] = n;
-      const mxx = sxx - (sx * sx) / n,
-        myy = syy - (sy * sy) / n,
-        mxy = sxy - (sx * sy) / n,
-        det = mxx * myy - mxy * mxy;
-      let residual = squares,
-        removed = 0;
-      means[cell * CHANNELS] = sr / n;
-      residual -= (sr * sr) / n;
-      const grx = srx - (sx * sr) / n,
-        gry = sry - (sy * sr) / n;
-      if (det > SINGULAR && n >= MIN_PLANAR_AREA)
-        removed += (myy * grx * grx - 2 * mxy * grx * gry + mxx * gry * gry) / det;
-      else if (mxx > SINGULAR && n >= MIN_PLANAR_PIXELS) removed += (grx * grx) / mxx;
-      else if (myy > SINGULAR && n >= MIN_PLANAR_PIXELS) removed += (gry * gry) / myy;
-      means[cell * CHANNELS + 1] = sg / n;
-      residual -= (sg * sg) / n;
-      const ggx = sgx - (sx * sg) / n,
-        ggy = sgy - (sy * sg) / n;
-      if (det > SINGULAR && n >= MIN_PLANAR_AREA)
-        removed += (myy * ggx * ggx - 2 * mxy * ggx * ggy + mxx * ggy * ggy) / det;
-      else if (mxx > SINGULAR && n >= MIN_PLANAR_PIXELS) removed += (ggx * ggx) / mxx;
-      else if (myy > SINGULAR && n >= MIN_PLANAR_PIXELS) removed += (ggy * ggy) / myy;
-      means[cell * CHANNELS + 2] = sb / n;
-      residual -= (sb * sb) / n;
-      const gbx = sbx - (sx * sb) / n,
-        gby = sby - (sy * sb) / n;
-      if (det > SINGULAR && n >= MIN_PLANAR_AREA)
-        removed += (myy * gbx * gbx - 2 * mxy * gbx * gby + mxx * gby * gby) / det;
-      else if (mxx > SINGULAR && n >= MIN_PLANAR_PIXELS) removed += (gbx * gbx) / mxx;
-      else if (myy > SINGULAR && n >= MIN_PLANAR_PIXELS) removed += (gby * gby) / myy;
+      const invN = 1 / n;
+      const mxx = rowsInCell * colMxx1[i];
+      const myy = cols * myy1;
+      const det = mxx * myy;
+      const meanX = colSx1[i] / cols;
+      const c3 = cell * CHANNELS;
+      means[c3] = sr * invN;
+      means[c3 + 1] = sg * invN;
+      means[c3 + 2] = sb * invN;
+      let residual = squares - (sr * sr + sg * sg + sb * sb) * invN;
+      let removed = 0;
+      const grx = srx - meanX * sr,
+        gry = sry - meanY * sr;
+      const ggx = sgx - meanX * sg,
+        ggy = sgy - meanY * sg;
+      const gbx = sbx - meanX * sb,
+        gby = sby - meanY * sb;
+      if (det > SINGULAR && n >= MIN_PLANAR_AREA) {
+        const invMxx = 1 / mxx;
+        const invMyy = 1 / myy;
+        removed =
+          (grx * grx + ggx * ggx + gbx * gbx) * invMxx +
+          (gry * gry + ggy * ggy + gby * gby) * invMyy;
+      } else if (mxx > SINGULAR && n >= MIN_PLANAR_PIXELS) {
+        removed = (grx * grx + ggx * ggx + gbx * gbx) / mxx;
+      } else if (myy > SINGULAR && n >= MIN_PLANAR_PIXELS) {
+        removed = (gry * gry + ggy * ggy + gby * gby) / myy;
+      }
       residual = Math.max(0, residual);
       flat += residual;
       slopes[cell] = Math.max(0, Math.min(removed, residual));
@@ -468,42 +558,81 @@ function bilinearError(
     cy = centres(cutsY, height);
   const finiteWeights = cx.weight.every(Number.isFinite) && cy.weight.every(Number.isFinite);
   const colours = new Float64Array(across * down * CHANNELS);
+  const across3 = across * CHANNELS;
+  const rowBuf = new Float64Array(across3);
+  const cxWeight = cx.weight;
+  const cyLower = cy.lower;
+  const cyWeight = cy.weight;
   const lefts = new Int32Array(width),
     rights = new Int32Array(width);
   for (let x = 0; x < width; x++) {
     lefts[x] = cx.lower[x] * CHANNELS;
     rights[x] = Math.min(across - 1, cx.lower[x] + 1) * CHANNELS;
   }
-  for (let r = 0; r < lines.length; r++) {
-    const y = lines[r],
-      top = cy.lower[y] * across * CHANNELS,
-      bottom = Math.min(down - 1, cy.lower[y] + 1) * across * CHANNELS,
-      ty = cy.weight[y];
-    for (let x = 0; x < width; x++) {
-      const v = (r * width + x) * CHANNELS;
-      // Finite interpolation weights add only zeros here; the other additions keep their order.
-      if (finiteWeights && values[v] === 0 && values[v + 1] === 0 && values[v + 2] === 0) continue;
-      const tx = cx.weight[x],
-        o0 = top + lefts[x],
-        o1 = top + rights[x],
-        o2 = bottom + lefts[x],
-        o3 = bottom + rights[x],
-        s0 = (1 - tx) * (1 - ty),
-        s1 = tx * (1 - ty),
-        s2 = (1 - tx) * ty,
-        s3 = tx * ty;
-      colours[o0] += s0 * values[v];
-      colours[o0 + 1] += s0 * values[v + 1];
-      colours[o0 + 2] += s0 * values[v + 2];
-      colours[o1] += s1 * values[v];
-      colours[o1 + 1] += s1 * values[v + 1];
-      colours[o1 + 2] += s1 * values[v + 2];
-      colours[o2] += s2 * values[v];
-      colours[o2 + 1] += s2 * values[v + 1];
-      colours[o2 + 2] += s2 * values[v + 2];
-      colours[o3] += s3 * values[v];
-      colours[o3 + 1] += s3 * values[v + 1];
-      colours[o3 + 2] += s3 * values[v + 2];
+  if (finiteWeights) {
+    // Separable Pass 1: accumulate along x into a 1D row buffer, then scatter vertically.
+    for (let r = 0; r < lines.length; r++) {
+      const y = lines[r],
+        top = cyLower[y] * across3,
+        bottom = Math.min(down - 1, cyLower[y] + 1) * across3,
+        ty = cyWeight[y],
+        wTop = 1 - ty;
+      rowBuf.fill(0);
+      let v = r * width * CHANNELS;
+      for (let x = 0; x < width; x++, v += CHANNELS) {
+        const vr = values[v],
+          vg = values[v + 1],
+          vb = values[v + 2];
+        if (vr === 0 && vg === 0 && vb === 0) continue;
+        const tx = cxWeight[x],
+          w0 = 1 - tx,
+          l = lefts[x],
+          ri = rights[x];
+        rowBuf[l] += w0 * vr;
+        rowBuf[l + 1] += w0 * vg;
+        rowBuf[l + 2] += w0 * vb;
+        rowBuf[ri] += tx * vr;
+        rowBuf[ri + 1] += tx * vg;
+        rowBuf[ri + 2] += tx * vb;
+      }
+      for (let k = 0; k < across3; k++) {
+        const val = rowBuf[k];
+        if (val !== 0) {
+          colours[top + k] += wTop * val;
+          colours[bottom + k] += ty * val;
+        }
+      }
+    }
+  } else {
+    for (let r = 0; r < lines.length; r++) {
+      const y = lines[r],
+        top = cyLower[y] * across3,
+        bottom = Math.min(down - 1, cyLower[y] + 1) * across3,
+        ty = cyWeight[y];
+      for (let x = 0; x < width; x++) {
+        const v = (r * width + x) * CHANNELS;
+        const tx = cxWeight[x],
+          o0 = top + lefts[x],
+          o1 = top + rights[x],
+          o2 = bottom + lefts[x],
+          o3 = bottom + rights[x],
+          s0 = (1 - tx) * (1 - ty),
+          s1 = tx * (1 - ty),
+          s2 = (1 - tx) * ty,
+          s3 = tx * ty;
+        colours[o0] += s0 * values[v];
+        colours[o0 + 1] += s0 * values[v + 1];
+        colours[o0 + 2] += s0 * values[v + 2];
+        colours[o1] += s1 * values[v];
+        colours[o1 + 1] += s1 * values[v + 1];
+        colours[o1 + 2] += s1 * values[v + 2];
+        colours[o2] += s2 * values[v];
+        colours[o2 + 1] += s2 * values[v + 1];
+        colours[o2 + 2] += s2 * values[v + 2];
+        colours[o3] += s3 * values[v];
+        colours[o3 + 1] += s3 * values[v + 1];
+        colours[o3 + 2] += s3 * values[v + 2];
+      }
     }
   }
   const columns = Int32Array.from({ length: width }, (_, x) => x);
@@ -512,39 +641,31 @@ function bilinearError(
   const scratch = new Float64Array(Math.max(across, down));
   for (let j = 0; j < down; j++)
     for (let c = 0; c < CHANNELS; c++)
-      solveTridiagonal(gramX, colours, j * across * CHANNELS + c, CHANNELS, scratch);
+      solveTridiagonal(gramX, colours, j * across3 + c, CHANNELS, scratch);
   for (let i = 0; i < across; i++)
     for (let c = 0; c < CHANNELS; c++)
-      solveTridiagonal(gramY, colours, i * CHANNELS + c, across * CHANNELS, scratch);
+      solveTridiagonal(gramY, colours, i * CHANNELS + c, across3, scratch);
   const fittedBound = useBound && finiteWeights && colours.every(Number.isFinite);
   let error = 0;
   for (let r = 0; r < lines.length; r++) {
     const y = lines[r],
-      top = cy.lower[y] * across * CHANNELS,
-      bottom = Math.min(down - 1, cy.lower[y] + 1) * across * CHANNELS,
-      ty = cy.weight[y];
-    for (let x = 0; x < width; x++) {
-      const tx = cx.weight[x],
-        o0 = top + lefts[x],
-        o1 = top + rights[x],
-        o2 = bottom + lefts[x],
-        o3 = bottom + rights[x],
-        s0 = (1 - tx) * (1 - ty),
-        s1 = tx * (1 - ty),
-        s2 = (1 - tx) * ty,
-        s3 = tx * ty,
-        v = (r * width + x) * CHANNELS;
-      const rebuilt0 = s0 * colours[o0] + s1 * colours[o1] + s2 * colours[o2] + s3 * colours[o3];
-      const difference0 = values[v] - rebuilt0;
-      error += difference0 * difference0;
-      const rebuilt1 =
-        s0 * colours[o0 + 1] + s1 * colours[o1 + 1] + s2 * colours[o2 + 1] + s3 * colours[o3 + 1];
-      const difference1 = values[v + 1] - rebuilt1;
-      error += difference1 * difference1;
-      const rebuilt2 =
-        s0 * colours[o0 + 2] + s1 * colours[o1 + 2] + s2 * colours[o2 + 2] + s3 * colours[o3 + 2];
-      const difference2 = values[v + 2] - rebuilt2;
-      error += difference2 * difference2;
+      top = cyLower[y] * across3,
+      bottom = Math.min(down - 1, cyLower[y] + 1) * across3,
+      ty = cyWeight[y],
+      wTop = 1 - ty;
+    // Separable Pass 2: pre-blend top and bottom cell rows once per scanline.
+    for (let k = 0; k < across3; k++)
+      rowBuf[k] = wTop * colours[top + k] + ty * colours[bottom + k];
+    let v = r * width * CHANNELS;
+    for (let x = 0; x < width; x++, v += CHANNELS) {
+      const tx = cxWeight[x],
+        w0 = 1 - tx,
+        l = lefts[x],
+        ri = rights[x];
+      const d0 = values[v] - (w0 * rowBuf[l] + tx * rowBuf[ri]);
+      const d1 = values[v + 1] - (w0 * rowBuf[l + 1] + tx * rowBuf[ri + 1]);
+      const d2 = values[v + 2] - (w0 * rowBuf[l + 2] + tx * rowBuf[ri + 2]);
+      error += d0 * d0 + d1 * d1 + d2 * d2;
     }
     if (fittedBound) {
       // Remaining squared residuals and the colour code cannot reduce this rendering length.
@@ -592,8 +713,185 @@ function blurredError(
   const wx = blurWeights(cutsX, columns, sigma),
     wy = blurWeights(cutsY, rows, sigma);
   const colours = new Float64Array(moments.means);
-  const correction = new Float64Array(colours.length);
   const finiteHorizontalWeights = wx.every(Number.isFinite);
+  const finiteVerticalWeights = wy.every(Number.isFinite);
+  const across3 = across * CHANNELS;
+  if (finiteHorizontalWeights && finiteVerticalWeights) {
+    // Exact O(cells) deconvolution: cell pixel sums are already in moments.means * moments.counts,
+    // and the separable blur sums over each cell factor into cell-level horizontal + vertical weights.
+    const sumWx = new Float64Array(across * BLUR_TAPS);
+    for (let x = 0; x < width; x++) {
+      const ci = columns[x] * BLUR_TAPS;
+      const t = x * BLUR_TAPS;
+      sumWx[ci] += wx[t];
+      sumWx[ci + 1] += wx[t + 1];
+      sumWx[ci + 2] += wx[t + 2];
+    }
+    const sumWy = new Float64Array(down * BLUR_TAPS);
+    for (let r = 0; r < lines.length; r++) {
+      const y = lines[r];
+      const cj = rows[y] * BLUR_TAPS;
+      const t = y * BLUR_TAPS;
+      sumWy[cj] += wy[t];
+      sumWy[cj + 1] += wy[t + 1];
+      sumWy[cj + 2] += wy[t + 2];
+    }
+    const hConv = new Float64Array(down * across3);
+    for (let step = 0; step < DECONVOLUTION_STEPS; step++) {
+      for (let jj = 0; jj < down; jj++) {
+        const rowBase = jj * across3;
+        for (let i = 0; i < across; i++) {
+          const wt = i * BLUR_TAPS;
+          const w0 = sumWx[wt],
+            w1 = sumWx[wt + 1],
+            w2 = sumWx[wt + 2];
+          const c1 = rowBase + i * CHANNELS;
+          let r0 = w1 * colours[c1],
+            g0 = w1 * colours[c1 + 1],
+            b0 = w1 * colours[c1 + 2];
+          if (i > 0 && w0) {
+            const c0 = c1 - CHANNELS;
+            r0 += w0 * colours[c0];
+            g0 += w0 * colours[c0 + 1];
+            b0 += w0 * colours[c0 + 2];
+          }
+          if (i + 1 < across && w2) {
+            const c2 = c1 + CHANNELS;
+            r0 += w2 * colours[c2];
+            g0 += w2 * colours[c2 + 1];
+            b0 += w2 * colours[c2 + 2];
+          }
+          hConv[c1] = r0;
+          hConv[c1 + 1] = g0;
+          hConv[c1 + 2] = b0;
+        }
+      }
+      for (let j = 0; j < down; j++) {
+        const wt = j * BLUR_TAPS;
+        const wy0 = sumWy[wt],
+          wy1 = sumWy[wt + 1],
+          wy2 = sumWy[wt + 2];
+        const rowBase = j * across3;
+        const prevBase = rowBase - across3;
+        const nextBase = rowBase + across3;
+        for (let i = 0; i < across; i++) {
+          const cell = j * across + i;
+          const n = moments.counts[cell];
+          if (!n) continue;
+          const o = i * CHANNELS;
+          const c1 = rowBase + o;
+          let pr = wy1 * hConv[c1],
+            pg = wy1 * hConv[c1 + 1],
+            pb = wy1 * hConv[c1 + 2];
+          if (j > 0 && wy0) {
+            const c0 = prevBase + o;
+            pr += wy0 * hConv[c0];
+            pg += wy0 * hConv[c0 + 1];
+            pb += wy0 * hConv[c0 + 2];
+          }
+          if (j + 1 < down && wy2) {
+            const c2 = nextBase + o;
+            pr += wy2 * hConv[c2];
+            pg += wy2 * hConv[c2 + 1];
+            pb += wy2 * hConv[c2 + 2];
+          }
+          const invN = 1 / n;
+          colours[c1] += moments.means[c1] - pr * invN;
+          colours[c1 + 1] += moments.means[c1 + 1] - pg * invN;
+          colours[c1 + 2] += moments.means[c1 + 2] - pb * invN;
+        }
+      }
+    }
+    // Final pass: measure residual with cell-hoisted blend registers.
+    const cellLeft = new Int32Array(across);
+    const cellRight = new Int32Array(across);
+    for (let i = 0; i < across; i++) {
+      cellLeft[i] = Math.trunc(cutsX[i]);
+      cellRight[i] = Math.trunc(cutsX[i + 1]);
+    }
+    const zeroBlend = new Uint8Array(across);
+    const blend = new Float64Array((across + 2 * BLUR_REACH) * CHANNELS);
+    let error = 0;
+    for (let r = 0; r < lines.length; r++) {
+      const y = lines[r],
+        j = rows[y];
+      blend.fill(0);
+      for (let d = -BLUR_REACH; d <= BLUR_REACH; d++) {
+        const w = wy[y * BLUR_TAPS + d + BLUR_REACH],
+          jj = j + d;
+        if (!w || jj < 0 || jj >= down) continue;
+        const srcBase = jj * across3;
+        for (let k = 0; k < across3; k++) blend[BLUR_REACH * CHANNELS + k] += w * colours[srcBase + k];
+      }
+      for (let i = 0; i < across; i++) {
+        const b = i * CHANNELS;
+        zeroBlend[i] = Number(
+          blend[b] === 0 &&
+            blend[b + 1] === 0 &&
+            blend[b + 2] === 0 &&
+            blend[b + 3] === 0 &&
+            blend[b + 4] === 0 &&
+            blend[b + 5] === 0 &&
+            blend[b + 6] === 0 &&
+            blend[b + 7] === 0 &&
+            blend[b + 8] === 0,
+        );
+      }
+      const rowPix = r * width * CHANNELS;
+      for (let i = 0; i < across; i++) {
+        const left = cellLeft[i],
+          right = cellRight[i];
+        if (left >= right) continue;
+        if (zeroBlend[i]) {
+          for (let x = left, v = rowPix + left * CHANNELS; x < right; x++, v += CHANNELS) {
+            const pr = pixels[v],
+              pg = pixels[v + 1],
+              pb = pixels[v + 2];
+            if (pr !== 0 || pg !== 0 || pb !== 0) error += pr * pr + pg * pg + pb * pb;
+          }
+          continue;
+        }
+        const b = i * CHANNELS;
+        const b0r = blend[b],
+          b0g = blend[b + 1],
+          b0b = blend[b + 2];
+        const b1r = blend[b + 3],
+          b1g = blend[b + 4],
+          b1b = blend[b + 5];
+        const b2r = blend[b + 6],
+          b2g = blend[b + 7],
+          b2b = blend[b + 8];
+        for (
+          let x = left, v = rowPix + left * CHANNELS, t = left * BLUR_TAPS;
+          x < right;
+          x++, v += CHANNELS, t += BLUR_TAPS
+        ) {
+          const w0 = wx[t],
+            w1 = wx[t + 1],
+            w2 = wx[t + 2];
+          const dr = pixels[v] - (w0 * b0r + w1 * b1r + w2 * b2r);
+          const dg = pixels[v + 1] - (w0 * b0g + w1 * b1g + w2 * b2g);
+          const db = pixels[v + 2] - (w0 * b0b + w1 * b1b + w2 * b2b);
+          error += dr * dr + dg * dg + db * db;
+        }
+      }
+      if (useBound) {
+        const lower =
+          (samples / 2) * Math.log(error / samples + RESIDUAL_FLOOR) +
+          0 +
+          bound!.structure +
+          parameter;
+        const slack =
+          LENGTH_BOUND_ROUNDING_ULPS *
+          Number.EPSILON *
+          (Math.abs(lower) + Math.abs(bound!.best) + 1);
+        if (Number.isFinite(lower) && Number.isFinite(slack) && lower - bound!.best > slack)
+          return { error, colours, discarded: true };
+      }
+    }
+    return { error, colours, discarded: false };
+  }
+  const correction = new Float64Array(colours.length);
   const zeroBlend = new Uint8Array(across);
   // One cell of zeros pads each end of a row's vertical blend.
   const blend = new Float64Array((across + 2 * BLUR_REACH) * CHANNELS);
@@ -817,11 +1115,27 @@ export function descriptionLength(described: DescribedImage, cuts: GridCuts): nu
   return rendering + cutLength(described, cuts);
 }
 
+const COLOUR_STEP_LUT_MAX = 65535;
+let colourStepLut: Float64Array | null = null;
+
+function getColourStepLut(): Float64Array {
+  if (!colourStepLut) {
+    colourStepLut = new Float64Array(COLOUR_STEP_LUT_MAX + 1);
+    const denom = CHANNELS * RESIDUAL_FLOOR;
+    for (let s = 1; s <= COLOUR_STEP_LUT_MAX; s++)
+      colourStepLut[s] = (CHANNELS / 2) * Math.log1p(s / denom);
+  }
+  return colourStepLut;
+}
+
 /**
  * Nats of a pixel's colour coded against a neighbour `step` (squared premultiplied distance) away,
  * beyond the residual floor every sample pays, as `pixelLength` codes every pixel.
  */
 export function colourStepCost(step: number): number {
+  if (step === 0) return 0;
+  if (step > 0 && step <= COLOUR_STEP_LUT_MAX && (step | 0) === step)
+    return getColourStepLut()[step];
   return (CHANNELS / 2) * Math.log1p(step / (CHANNELS * RESIDUAL_FLOOR));
 }
 
@@ -832,24 +1146,32 @@ export function colourStepCost(step: number): number {
 export function pixelLength(described: DescribedImage): number {
   const { content: image, lines, values, samples, parameter } = described;
   const { width } = image;
+  const rowStride = width * CHANNELS;
   let colours = 0;
   for (let r = 0; r < lines.length; r++) {
     const above = r > 0 && lines[r - 1] === lines[r] - 1;
-    for (let x = 0; x < width; x++) {
-      const v = (r * width + x) * CHANNELS;
+    const rowBase = r * rowStride;
+    for (let x = 0, v = rowBase; x < width; x++, v += CHANNELS) {
+      const vr = values[v],
+        vg = values[v + 1],
+        vb = values[v + 2];
       let step = Infinity;
-      const distance = (o: number) => {
-        let sum = 0;
-        for (let c = 0; c < CHANNELS; c++) sum += (values[v + c] - values[o + c]) ** 2;
-        return sum;
-      };
-      if (x > 0) step = distance(v - CHANNELS);
-      if (above) step = Math.min(step, distance(v - width * CHANNELS));
-      if (!Number.isFinite(step)) {
-        step = 0;
-        for (let c = 0; c < CHANNELS; c++) step += values[v + c] ** 2;
+      if (x > 0) {
+        const dr = vr - values[v - 3];
+        const dg = vg - values[v - 2];
+        const db = vb - values[v - 1];
+        step = dr * dr + dg * dg + db * db;
       }
-      colours += colourStepCost(step);
+      if (above) {
+        const u = v - rowStride;
+        const dr = vr - values[u];
+        const dg = vg - values[u + 1];
+        const db = vb - values[u + 2];
+        const up = dr * dr + dg * dg + db * db;
+        if (up < step) step = up;
+      }
+      if (step === Infinity) step = vr * vr + vg * vg + vb * vb;
+      if (step !== 0) colours += colourStepCost(step);
     }
   }
   const cells = lines.length * width;
