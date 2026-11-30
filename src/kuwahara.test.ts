@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { PixelBuffer } from "./base.ts";
 import { blockPartition } from "./grid.ts";
-import { kuwaharaPrepass, resizeCrisp2Means, resizeLanczos } from "./kuwahara.ts";
+import { kuwaharaPrepass } from "./kuwahara.ts";
+import { resizeCrisp2Means } from "./resize-crisp.ts";
+import { resizeLanczos } from "./resize-lanczos.ts";
 import { pixelateImage, pixelateImageAsync } from "./pixelate.ts";
 import {
   applyPixelationGrid,

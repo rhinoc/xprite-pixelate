@@ -11,12 +11,11 @@ const LINEAR_DIVISOR = 12.92;
 const GAMMA_OFFSET = 0.055;
 const GAMMA_SCALE = 1.055;
 const GAMMA_EXPONENT = 2.4;
-const linear = (byte: number) => {
-  const value = byte / UINT8_MAX;
-  return value <= LINEAR_THRESHOLD
+const srgbFloatToLinear = (value: number) =>
+  value <= LINEAR_THRESHOLD
     ? value / LINEAR_DIVISOR
     : ((value + GAMMA_OFFSET) / GAMMA_SCALE) ** GAMMA_EXPONENT;
-};
+const linear = (byte: number) => srgbFloatToLinear(byte / UINT8_MAX);
 const LINEAR = Float64Array.from({ length: UINT8_MAX + 1 }, (_, byte) => linear(byte));
 const linearChannel = (byte: number) => (byte === 0 ? byte : (LINEAR[byte] ?? linear(byte)));
 
@@ -81,24 +80,34 @@ export function rgbToOklab(r: number, g: number, b: number): Oklab {
   return value;
 }
 
-function srgbByteFromLinear(value: number): number {
-  const encoded =
-    value <= LINEAR_TO_SRGB_THRESHOLD
-      ? value * LINEAR_DIVISOR
-      : GAMMA_SCALE * value ** (1 / GAMMA_EXPONENT) - GAMMA_OFFSET;
-  return clampByte(encoded * UINT8_MAX);
+/** Convert normalized sRGB floats (0..1) to OKLab. */
+export function rgbFloatToOklab(r: number, g: number, b: number): Oklab {
+  return linearRgbToOklab(srgbFloatToLinear(r), srgbFloatToLinear(g), srgbFloatToLinear(b));
 }
 
-/** Convert OKLab coordinates back to 8-bit sRGB. */
-export function oklabToRgb(lightness: number, a: number, b: number): [number, number, number] {
+function linearToSrgbFloat(value: number): number {
+  const c = Math.max(0, Math.min(1, value));
+  return c <= LINEAR_TO_SRGB_THRESHOLD
+    ? c * LINEAR_DIVISOR
+    : GAMMA_SCALE * c ** (1 / GAMMA_EXPONENT) - GAMMA_OFFSET;
+}
+
+/** Convert OKLab coordinates back to normalized sRGB floats (0..1). */
+export function oklabToRgbFloat(lightness: number, a: number, b: number): [number, number, number] {
   const l = dot(OKLAB_TO_LMS[0], lightness, a, b) ** 3;
   const m = dot(OKLAB_TO_LMS[1], lightness, a, b) ** 3;
   const s = dot(OKLAB_TO_LMS[2], lightness, a, b) ** 3;
   return [
-    srgbByteFromLinear(dot(LMS_TO_LINEAR_SRGB[0], l, m, s)),
-    srgbByteFromLinear(dot(LMS_TO_LINEAR_SRGB[1], l, m, s)),
-    srgbByteFromLinear(dot(LMS_TO_LINEAR_SRGB[2], l, m, s)),
+    linearToSrgbFloat(dot(LMS_TO_LINEAR_SRGB[0], l, m, s)),
+    linearToSrgbFloat(dot(LMS_TO_LINEAR_SRGB[1], l, m, s)),
+    linearToSrgbFloat(dot(LMS_TO_LINEAR_SRGB[2], l, m, s)),
   ];
+}
+
+/** Convert OKLab coordinates back to 8-bit sRGB. */
+export function oklabToRgb(lightness: number, a: number, b: number): [number, number, number] {
+  const [r, g, bl] = oklabToRgbFloat(lightness, a, b);
+  return [clampByte(r * UINT8_MAX), clampByte(g * UINT8_MAX), clampByte(bl * UINT8_MAX)];
 }
 
 interface Sample {

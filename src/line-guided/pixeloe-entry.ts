@@ -1,4 +1,4 @@
-import type { PixelBuffer } from "../base.ts";
+import { createBufferMemo, type PixelBuffer } from "../base.ts";
 import { resizeArea8 } from "./cv-ops.ts";
 import {
   legacyPixeloe,
@@ -18,26 +18,12 @@ const LINE_SOURCE_MAX = 512;
 const OPAQUE = 255;
 const ALPHA_CUTOFF = 128;
 const PAPER = 255;
-/** Recent results, so changing only colour settings does not rerun PixelOE. */
-const MEMO_SIZE = 4;
-/** Larger results (full-size pre-passes of big photos, 8 MB and up) are not kept. */
-const MAX_REMEMBERED_PIXELS = 2_097_152;
-const memo: { key: string; result: PixelBuffer }[] = [];
-const FNV_OFFSET = 0x811c9dc5;
-const FNV_PRIME = 0x01000193;
-const MIX_PRIME = 0x9e3779b1;
-/** Two independent 32-bit hashes of the pixels (FNV-1a and a multiplicative mix). */
-function fingerprint(data: Uint8ClampedArray): string {
-  const bytes = data.byteOffset % 4 ? data.slice() : data;
-  const words = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 2);
-  let a = FNV_OFFSET,
-    b = 0;
-  for (let i = 0; i < words.length; i++) {
-    a = Math.imul(a ^ words[i], FNV_PRIME);
-    b = Math.imul(b + words[i], MIX_PRIME) ^ (b >>> 15);
-  }
-  return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
-}
+
+/**
+ * A recent PixelOE result for `image` under `variant` (the step and its settings), else computed
+ * and remembered. Callers get their own copy of the pixels.
+ */
+export const rememberPixeloe = createBufferMemo();
 
 /** RGB composited over white (transparent pixels would otherwise read as dark outlines). */
 function opaqueRgb(image: PixelBuffer): { rgb: Uint8Array; opaque: boolean } {
@@ -70,25 +56,6 @@ function lineGuide(
   const source = scale < 1 ? resizeArea8(rgb, width, height, 3, lw, lh) : rgb;
   const lines = xdogLines(source, lw, lh);
   return { lines, width: lw, height: lh, threshold: otsuThreshold(lines), mode };
-}
-
-/**
- * A recent PixelOE result for `image` under `variant` (the step and its settings), else computed
- * and remembered. Callers get their own copy of the pixels.
- */
-export function rememberPixeloe(
-  image: PixelBuffer,
-  variant: string,
-  compute: () => PixelBuffer,
-): PixelBuffer {
-  const key = `${image.width}x${image.height}:${fingerprint(image.data)}:${variant}`;
-  const known = memo.find((entry) => entry.key === key);
-  if (known) return { ...known.result, data: known.result.data.slice() };
-  const result = compute();
-  if (result.width * result.height > MAX_REMEMBERED_PIXELS) return result;
-  memo.unshift({ key, result: { ...result, data: result.data.slice() } });
-  memo.length = Math.min(memo.length, MEMO_SIZE);
-  return result;
 }
 
 /** Stock PixelOE pixelize (optionally line-guided) of the whole image to `size`. */

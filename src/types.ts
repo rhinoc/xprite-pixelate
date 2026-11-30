@@ -55,10 +55,8 @@ export interface PixelArtAnalysis {
 export enum PixelationMethod {
   Nearest = "nearest",
   Box = "box",
-  MostFrequent = "most-frequent",
   Dominant = "dominant",
   Structure = "structure",
-  TwoStage = "two-stage",
   Lanczos = "lanczos",
   Crisp = "crisp",
 }

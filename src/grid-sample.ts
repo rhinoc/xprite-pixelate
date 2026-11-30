@@ -92,13 +92,13 @@ function pickCells(
 
   // TwoStage picker: Fixer-like two-stage packing (adaptive K, pure triangular weights)
   if (picker === CellColorPicker.TwoStage) {
-    return samplePixelation(image, width, height, PixelationMethod.TwoStage, { x, y });
+    return samplePixelation(image, width, height, "two-stage", { x, y });
   }
 
   // Dual RT picker: Structure vs TwoStage, winner chosen by round-trip error
   if (picker === CellColorPicker.DualRtTwoStage) {
     const candidateA = samplePixelation(image, width, height, PixelationMethod.Structure, { x, y });
-    const candidateB = samplePixelation(image, width, height, PixelationMethod.TwoStage, { x, y });
+    const candidateB = samplePixelation(image, width, height, "two-stage", { x, y });
     const cells = { x: pixelCells(image.width, x), y: pixelCells(image.height, y) };
     const errorA = roundTripError(image, candidateA, cells);
     const errorB = roundTripError(image, candidateB, cells);

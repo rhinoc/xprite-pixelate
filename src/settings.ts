@@ -26,7 +26,6 @@ export const PIXELATION_METHOD_OPTIONS = [
   { value: PixelationMethod.Lanczos, label: "Lanczos" },
   { value: PixelationMethod.Structure, label: "Preserve edges" },
   { value: PixelationMethod.Dominant, label: "Dominant colors" },
-  { value: PixelationMethod.MostFrequent, label: "Most frequent color" },
   { value: PixelationMethod.Box, label: "Box average" },
   { value: PixelationMethod.Nearest, label: "Nearest-neighbor" },
 ] as const;

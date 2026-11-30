@@ -275,12 +275,14 @@ function labelSampler(
   };
 }
 
+export type SampleMode = PixelationMethod.Dominant | PixelationMethod.Structure | "two-stage";
+
 /** RGB is taken from the winning region. Conversion keeps area alpha; recovery keeps the chosen region’s original alpha. */
 export function samplePixelation(
   image: PixelBuffer,
   width: number,
   height: number,
-  method: PixelationMethod,
+  method: SampleMode,
   cuts?: { x: readonly number[]; y: readonly number[] },
 ): PixelBuffer {
   assertDimension(width, "width");
@@ -290,7 +292,7 @@ export function samplePixelation(
   const axes = recovery ? CHANNELS : COLOR_CHANNELS;
   const points = method === PixelationMethod.Dominant ? coordinateLookup(image, axes) : undefined;
   const useStructure = method === PixelationMethod.Structure;
-  const useTwoStage = method === PixelationMethod.TwoStage;
+  const useTwoStage = method === "two-stage";
   const palette = useStructure
     ? extractPixelationPalette(image, {
         maxColors: STRUCTURE_COLORS,

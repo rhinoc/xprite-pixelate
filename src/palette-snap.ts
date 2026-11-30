@@ -1,4 +1,5 @@
-import type { PixelBuffer, Rgba } from "./base.ts";
+import { clampByte, type PixelBuffer, type Rgba } from "./base.ts";
+import { gaussianBlur } from "./float-image.ts";
 import { oklabToRgb, rgbToOklab, type Oklab } from "./quantization.ts";
 import { PixelationDither, type PaletteSnapOptions } from "./types.ts";
 
@@ -48,42 +49,6 @@ interface Shade {
 const distance = (a: Oklab, b: Oklab, chromaWeight = 1) =>
   Math.sqrt((a[0] - b[0]) ** 2 + chromaWeight * ((a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2));
 
-const clampByte = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
-
-function blurPlane(src: Float32Array, w: number, h: number, sigma: number): Float32Array {
-  const r = Math.max(1, Math.ceil(sigma * 2.5));
-  const k = new Float32Array(2 * r + 1);
-  let sum = 0;
-  for (let i = -r; i <= r; i++) {
-    const v = Math.exp(-(i * i) / (2 * sigma * sigma));
-    k[i + r] = v;
-    sum += v;
-  }
-  for (let i = 0; i < k.length; i++) k[i] /= sum;
-  const tmp = new Float32Array(w * h);
-  const out = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) {
-    const row = y * w;
-    for (let x = 0; x < w; x++) {
-      let acc = 0;
-      for (let i = -r; i <= r; i++) {
-        acc += src[row + Math.max(0, Math.min(w - 1, x + i))] * k[i + r];
-      }
-      tmp[row + x] = acc;
-    }
-  }
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let acc = 0;
-      for (let i = -r; i <= r; i++) {
-        acc += tmp[Math.max(0, Math.min(h - 1, y + i)) * w + x] * k[i + r];
-      }
-      out[y * w + x] = acc;
-    }
-  }
-  return out;
-}
-
 /** Local OKLab brightness + chroma distinctiveness so rare focal accents win palette slots. */
 function computePixelSalience(
   image: PixelBuffer,
@@ -123,9 +88,9 @@ function computePixelSalience(
       }
     }
   }
-  const L2 = blurPlane(L, w, h, SALIENCY_SIGMA);
-  const A2 = blurPlane(A, w, h, SALIENCY_SIGMA);
-  const B2 = blurPlane(B, w, h, SALIENCY_SIGMA);
+  const L2 = gaussianBlur(L, w, h, SALIENCY_SIGMA, 2.5);
+  const A2 = gaussianBlur(A, w, h, SALIENCY_SIGMA, 2.5);
+  const B2 = gaussianBlur(B, w, h, SALIENCY_SIGMA, 2.5);
   const sal = new Float32Array(n);
   let maxS = 1e-6;
   for (let i = 0; i < n; i++) {

@@ -1,12 +1,10 @@
 import type { PixelBuffer } from "./base.ts";
 import { assertDimension, assertPixelBuffer } from "./base.ts";
-import { protectPixelationContours } from "./contours.ts";
 import { smoothPixelation } from "./denoise.ts";
 import { blockPartition } from "./grid.ts";
 import { prepareGridSampling } from "./grid-sampling.ts";
-import { kuwaharaPrepass, resizeCrisp2Means, resizeLanczos } from "./kuwahara.ts";
+import { kuwaharaPrepass } from "./kuwahara.ts";
 import { runPixeloe } from "./line-guided/pixeloe-entry.ts";
-import { resizeMostFrequent } from "./most-frequent.ts";
 import {
   applyOutlinePrepass,
   DEFAULT_LINE_GUIDE,
@@ -20,6 +18,8 @@ import {
   detectWithAlgorithmAsync,
   recoverWithGrid,
 } from "./pixelation-algorithm-registry.ts";
+import { resizeCrisp2Means } from "./resize-crisp.ts";
+import { resizeLanczos } from "./resize-lanczos.ts";
 import { resizeBox, resizeNearest } from "./resize.ts";
 import { samplePixelation } from "./sampling.ts";
 import {
@@ -69,22 +69,16 @@ interface PipelineContext {
 
 type SamplerFn = (image: PixelBuffer, ctx: PipelineContext) => PixelBuffer;
 
-function prepareSource(
-  image: PixelBuffer,
-  target: PixelationSize,
-  outlineStrength: number,
-): PixelBuffer {
+function capWorkingSize(image: PixelBuffer, target: PixelationSize): PixelBuffer {
   const scale = Math.min(
     WORKING_SCALE,
     Math.sqrt(MAX_WORKING_PIXELS / (target.width * target.height)),
   );
   const width = Math.min(image.width, Math.max(1, Math.ceil(target.width * scale)));
   const height = Math.min(image.height, Math.max(1, Math.ceil(target.height * scale)));
-  const working =
-    image.width === width && image.height === height
-      ? image
-      : resizeBox(image, width, height, "premultiplied");
-  return protectPixelationContours(working, outlineStrength);
+  return image.width === width && image.height === height
+    ? image
+    : resizeBox(image, width, height, "premultiplied");
 }
 
 function uniformBlocks(image: PixelBuffer, target: PixelationSize): PixelGridAnalysis {
@@ -96,12 +90,6 @@ function uniformBlocks(image: PixelBuffer, target: PixelationSize): PixelGridAna
   };
 }
 
-function withContourPrep(image: PixelBuffer, ctx: PipelineContext, alwaysPrepare: boolean): PixelBuffer {
-  return alwaysPrepare || ctx.outlineStrength > 0
-    ? prepareSource(image, ctx.plan.target, ctx.outlineStrength)
-    : image;
-}
-
 /**
  * Strategy table for target-size samplers (`Working Image -> Target Grid`).
  * Adding a new resize algorithm only requires registering an entry here.
@@ -110,47 +98,24 @@ const RESIZE_SAMPLERS: Record<PixelationMethod, SamplerFn> = {
   [PixelationMethod.Crisp]: (image, ctx) =>
     resizeCrisp2Means(image, ctx.plan.target.width, ctx.plan.target.height, ctx.outlineStrength),
   [PixelationMethod.Lanczos]: (image, ctx) =>
-    resizeLanczos(
-      withContourPrep(image, ctx, false),
-      ctx.plan.target.width,
-      ctx.plan.target.height,
-      Boolean(ctx.options.kuwahara),
-    ),
+    resizeLanczos(image, ctx.plan.target.width, ctx.plan.target.height, Boolean(ctx.options.kuwahara)),
   [PixelationMethod.Nearest]: (image, ctx) =>
-    resizeNearest(withContourPrep(image, ctx, false), ctx.plan.target.width, ctx.plan.target.height),
+    resizeNearest(image, ctx.plan.target.width, ctx.plan.target.height),
   [PixelationMethod.Box]: (image, ctx) =>
-    resizeBox(
-      withContourPrep(image, ctx, false),
-      ctx.plan.target.width,
-      ctx.plan.target.height,
-      ctx.alphaMode,
-    ),
-  [PixelationMethod.MostFrequent]: (image, ctx) =>
-    resizeMostFrequent(
-      withContourPrep(image, ctx, false),
-      ctx.plan.target.width,
-      ctx.plan.target.height,
-    ),
+    resizeBox(image, ctx.plan.target.width, ctx.plan.target.height, ctx.alphaMode),
   [PixelationMethod.Dominant]: (image, ctx) =>
     samplePixelation(
-      withContourPrep(image, ctx, true),
+      capWorkingSize(image, ctx.plan.target),
       ctx.plan.target.width,
       ctx.plan.target.height,
       PixelationMethod.Dominant,
     ),
   [PixelationMethod.Structure]: (image, ctx) =>
     samplePixelation(
-      withContourPrep(image, ctx, true),
+      capWorkingSize(image, ctx.plan.target),
       ctx.plan.target.width,
       ctx.plan.target.height,
       PixelationMethod.Structure,
-    ),
-  [PixelationMethod.TwoStage]: (image, ctx) =>
-    samplePixelation(
-      withContourPrep(image, ctx, false),
-      ctx.plan.target.width,
-      ctx.plan.target.height,
-      PixelationMethod.TwoStage,
     ),
 };
 

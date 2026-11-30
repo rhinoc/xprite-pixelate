@@ -9,7 +9,9 @@ export { snapPalette } from "./palette-snap.ts";
 export { removeOrphanPixels, type RemoveOrphanPixelsOptions } from "./orphan-pixels.ts";
 export { settlePixelAlpha } from "./pixel-alpha.ts";
 export { estimateTilt, straighten, MAX_TILT_DEGREES } from "./deskew.ts";
-export { kuwaharaPrepass, resizeCrisp2Means, resizeLanczos } from "./kuwahara.ts";
+export { kuwaharaPrepass } from "./kuwahara.ts";
+export { resizeCrisp2Means } from "./resize-crisp.ts";
+export { resizeLanczos } from "./resize-lanczos.ts";
 export { resizeNearest } from "./resize.ts";
 export { pixelateImage, pixelateImageAsync } from "./pixelate.ts";
 export {
