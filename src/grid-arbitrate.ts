@@ -323,9 +323,16 @@ function applyShiftedReadings(
   for (const { shear, frame, twin, chance } of shifted()) {
     const straight = frame();
     const cost = shear.cost / straight.samples;
+    const length = descriptionLength(straight, cuts) + cost;
+    // If straightening + paying shift cost fails to improve description length over the
+    // incumbent reading AND cannot lower passthrough, skip expensive anti-phase twin evaluation.
+    if (bounds && length >= best.length && length >= bounds.passthrough) {
+      exact = false;
+      continue;
+    }
     const reading: Reading = {
       cuts,
-      length: descriptionLength(straight, cuts) + cost,
+      length,
       twin: descriptionLength(twin(), cuts) + cost,
       chance: 0,
       frame,
