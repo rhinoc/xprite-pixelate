@@ -1,4 +1,5 @@
 import type { PixelBuffer } from "./base.ts";
+import { linearAutocorrelation } from "./fft-autocorr.ts";
 import { MAX_GRID_CELL_SIZE, MAX_RECOVERED_GRID_SIZE } from "./grid.ts";
 
 /**
@@ -82,19 +83,27 @@ function energyProfile(
   const step = unit * span;
   const profile = new Float64Array(length);
   let lines = 0;
-  for (let line = 0; line < cross; line += lineStride, lines++) {
-    const start = (horizontal ? line * width : line) * CHANNELS;
-    for (let i = span; i < length - span; i++) {
-      const o = start + i * unit;
-      let energy = 0;
-      for (let c = 0; c < 3; c++) {
-        const d =
-          order === ProfileOrder.Curvature
-            ? data[o + step + c] - 2 * data[o + c] + data[o - step + c]
-            : data[o + step + c] - data[o - step + c];
-        energy += d * d;
+  if (order === ProfileOrder.Curvature) {
+    for (let line = 0; line < cross; line += lineStride, lines++) {
+      const start = (horizontal ? line * width : line) * CHANNELS;
+      for (let i = span, end = length - span; i < end; i++) {
+        const o = start + i * unit;
+        const dr = data[o + step] - 2 * data[o] + data[o - step];
+        const dg = data[o + step + 1] - 2 * data[o + 1] + data[o - step + 1];
+        const db = data[o + step + 2] - 2 * data[o + 2] + data[o - step + 2];
+        profile[i] += dr * dr + dg * dg + db * db;
       }
-      profile[i] += energy;
+    }
+  } else {
+    for (let line = 0; line < cross; line += lineStride, lines++) {
+      const start = (horizontal ? line * width : line) * CHANNELS;
+      for (let i = span, end = length - span; i < end; i++) {
+        const o = start + i * unit;
+        const dr = data[o + step] - data[o - step];
+        const dg = data[o + step + 1] - data[o - step + 1];
+        const db = data[o + step + 2] - data[o - step + 2];
+        profile[i] += dr * dr + dg * dg + db * db;
+      }
     }
   }
   for (let i = 0; i < length; i++) profile[i] /= lines;
@@ -109,15 +118,22 @@ function normalizedAutocorrelation(signal: Float64Array, maxLag: number): Float6
   let energy = 0;
   const centred = new Float64Array(n);
   for (let i = 0; i < n; i++) {
-    centred[i] = signal[i] - mean;
-    energy += centred[i] ** 2;
+    const v = signal[i] - mean;
+    centred[i] = v;
+    energy += v * v;
   }
   const result = new Float64Array(maxLag + 1);
   if (energy < 1e-12) return result;
-  for (let lag = 0; lag <= maxLag; lag++) {
-    let sum = 0;
-    for (let i = 0; i < n - lag; i++) sum += centred[i] * centred[i + lag];
-    result[lag] = sum / energy;
+  if (n > 1024) {
+    linearAutocorrelation(centred, maxLag, result);
+    const invEnergy = 1 / energy;
+    for (let lag = 0; lag <= maxLag; lag++) result[lag] *= invEnergy;
+  } else {
+    for (let lag = 0; lag <= maxLag; lag++) {
+      let sum = 0;
+      for (let i = 0; i < n - lag; i++) sum += centred[i] * centred[i + lag];
+      result[lag] = sum / energy;
+    }
   }
   return result;
 }

@@ -16,6 +16,12 @@ const MAX_INT32_COORDINATE = 2 ** 31 - 1;
 /** Internal image view. Its data stays in the source; only offset reads apply local shifts. */
 export interface GridImageView extends PixelBuffer {
   offset?: (x: number, y: number) => number;
+  /** Fill `out[x]` with RGBA byte offset for pixel `(x, y)`, `0 <= x < width`. */
+  rowOffsets?: (y: number, out: Int32Array) => void;
+  /** Fill `out[y]` with RGBA byte offset for pixel `(x, y)`, `0 <= y < height`. */
+  colOffsets?: (x: number, out: Int32Array) => void;
+  /** Internal horizontal per-row x-coordinate lookup when this view is a single horizontal shift. */
+  _horizByRow?: readonly Int32Array[];
   sampling?: readonly PixelGridSamplingStage[];
 }
 
@@ -106,27 +112,113 @@ export function shiftedGridImage(
         return coordinates;
       });
       const byLine = Array.from({ length: perpendicular }, (_, p) => maps[ids[across[p]]]);
+      let rowOffsets: ((y: number, out: Int32Array) => void) | undefined;
+      let colOffsets: ((x: number, out: Int32Array) => void) | undefined;
+      let horizByRow: readonly Int32Array[] | undefined;
       if (vertical) {
-        offset = previous
-          ? (x, y) => {
-              const at = byLine[x]?.[y];
-              return at === undefined ? original(x, y) : previous(x, at);
+        const prevHoriz = image._horizByRow;
+        if (!previous) {
+          offset = (x, y) => {
+            const at = byLine[x]?.[y];
+            return at === undefined ? original(x, y) : (at * width + x) * STRIDE;
+          };
+          rowOffsets = (y, out) => {
+            for (let x = 0; x < width; x++) out[x] = (byLine[x][y] * width + x) * STRIDE;
+          };
+          colOffsets = (x, out) => {
+            const map = byLine[x];
+            for (let y = 0; y < height; y++) out[y] = (map[y] * width + x) * STRIDE;
+          };
+        } else if (prevHoriz) {
+          offset = (x, y) => {
+            const at = byLine[x]?.[y];
+            return at === undefined ? original(x, y) : (at * width + prevHoriz[at][x]) * STRIDE;
+          };
+          rowOffsets = (y, out) => {
+            for (let x = 0; x < width; x++) {
+              const sy = byLine[x][y];
+              out[x] = (sy * width + prevHoriz[sy][x]) * STRIDE;
             }
-          : (x, y) => {
-              const at = byLine[x]?.[y];
-              return at === undefined ? original(x, y) : (at * width + x) * STRIDE;
+          };
+          colOffsets = (x, out) => {
+            const map = byLine[x];
+            for (let y = 0; y < height; y++) {
+              const sy = map[y];
+              out[y] = (sy * width + prevHoriz[sy][x]) * STRIDE;
+            }
+          };
+        } else {
+          offset = (x, y) => {
+            const at = byLine[x]?.[y];
+            return at === undefined ? original(x, y) : previous(x, at);
+          };
+          const prevCol = image.colOffsets;
+          if (prevCol) {
+            const scratch = new Int32Array(height);
+            colOffsets = (x, out) => {
+              prevCol(x, scratch);
+              const map = byLine[x];
+              for (let y = 0; y < height; y++) out[y] = scratch[map[y]];
             };
+          } else {
+            colOffsets = (x, out) => {
+              const map = byLine[x];
+              for (let y = 0; y < height; y++) out[y] = previous(x, map[y]);
+            };
+          }
+          rowOffsets = (y, out) => {
+            for (let x = 0; x < width; x++) out[x] = previous(x, byLine[x][y]);
+          };
+        }
       } else {
-        offset = previous
-          ? (x, y) => {
-              const at = byLine[y]?.[x];
-              return at === undefined ? original(x, y) : previous(at, y);
-            }
-          : (x, y) => {
-              const at = byLine[y]?.[x];
-              return at === undefined ? original(x, y) : (y * width + at) * STRIDE;
+        if (!previous) {
+          horizByRow = byLine;
+          offset = (x, y) => {
+            const at = byLine[y]?.[x];
+            return at === undefined ? original(x, y) : (y * width + at) * STRIDE;
+          };
+          rowOffsets = (y, out) => {
+            const map = byLine[y];
+            const rowBase = y * width;
+            for (let x = 0; x < width; x++) out[x] = (rowBase + map[x]) * STRIDE;
+          };
+          colOffsets = (x, out) => {
+            for (let y = 0; y < height; y++) out[y] = (y * width + byLine[y][x]) * STRIDE;
+          };
+        } else {
+          offset = (x, y) => {
+            const at = byLine[y]?.[x];
+            return at === undefined ? original(x, y) : previous(at, y);
+          };
+          const prevRow = image.rowOffsets;
+          if (prevRow) {
+            const scratch = new Int32Array(width);
+            rowOffsets = (y, out) => {
+              prevRow(y, scratch);
+              const map = byLine[y];
+              for (let x = 0; x < width; x++) out[x] = scratch[map[x]];
             };
+          } else {
+            rowOffsets = (y, out) => {
+              const map = byLine[y];
+              for (let x = 0; x < width; x++) out[x] = previous(map[x], y);
+            };
+          }
+          colOffsets = (x, out) => {
+            for (let y = 0; y < height; y++) out[y] = previous(byLine[y][x], y);
+          };
+        }
       }
+      return {
+        width,
+        height,
+        data,
+        sampling: [...(image.sampling ?? []), stage],
+        offset,
+        rowOffsets,
+        colOffsets,
+        _horizByRow: horizByRow,
+      };
     }
   }
   return { width, height, data, sampling: [...(image.sampling ?? []), stage], offset };

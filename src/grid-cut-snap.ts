@@ -1,4 +1,5 @@
 import type { PixelBuffer } from "./base.ts";
+import { imageStepProfiles } from "./grid-step-profiles.ts";
 
 /**
  * A lattice whose cuts each moved to the strongest colour step within `radius` pixels: the cell
@@ -7,10 +8,6 @@ import type { PixelBuffer } from "./base.ts";
  * where the cell before it stays within CELL_SPREAD of the pitch, so a strong edge inside a cell
  * (a highlight, an outline) cannot squeeze one cell and stretch the next.
  */
-const CHANNELS = 3;
-const STRIDE = 4;
-const ALPHA_CHANNEL = 3;
-const ALPHA_SCALE = 255;
 /** Share of a cell a cut may move. */
 const SNAP_SHARE = 0.25;
 /** Share of the pitch a snapped cell may differ from it. */
@@ -27,41 +24,6 @@ export interface SnappedAxis {
 export interface AvoidedCuts {
   x: readonly number[];
   y: readonly number[];
-}
-
-/**
- * Colour step between each pixel column (or row) and the one before it, summed along the line, on
- * premultiplied colour and alpha: a clear pixel's hidden colour (a removed background) is no edge.
- */
-function computeStepProfile(image: PixelBuffer, horizontal: boolean): Float64Array {
-  const { width, height, data } = image;
-  const length = horizontal ? width : height;
-  const profile = new Float64Array(length);
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) {
-      const along = horizontal ? x : y;
-      if (along === 0) continue;
-      const o = (y * width + x) * STRIDE;
-      const p = horizontal ? o - STRIDE : o - width * STRIDE;
-      const a = data[o + ALPHA_CHANNEL] / ALPHA_SCALE,
-        b = data[p + ALPHA_CHANNEL] / ALPHA_SCALE;
-      let step = Math.abs(data[o + ALPHA_CHANNEL] - data[p + ALPHA_CHANNEL]);
-      for (let c = 0; c < CHANNELS; c++) step += Math.abs(data[o + c] * a - data[p + c] * b);
-      profile[along] += step;
-    }
-  return profile;
-}
-
-/** Every reading of one image snaps against the same profiles. */
-const profiles = new WeakMap<PixelBuffer, { x: Float64Array; y: Float64Array }>();
-
-function stepProfiles(image: PixelBuffer) {
-  let cached = profiles.get(image);
-  if (!cached) {
-    cached = { x: computeStepProfile(image, true), y: computeStepProfile(image, false) };
-    profiles.set(image, cached);
-  }
-  return cached;
 }
 
 function snapAxis(
@@ -95,7 +57,7 @@ export function snapLatticeCuts(
   cutsY: readonly number[],
   avoid: AvoidedCuts = { x: [], y: [] },
 ): { x: SnappedAxis; y: SnappedAxis } {
-  const profile = stepProfiles(image);
+  const profile = imageStepProfiles(image);
   return {
     x: snapAxis(profile.x, cutsX, avoid.x),
     y: snapAxis(profile.y, cutsY, avoid.y),

@@ -91,24 +91,124 @@ function energyProfile(image: PixelBuffer, horizontal: boolean, model: FrameMode
   const length = horizontal ? width : height;
   const cross = horizontal ? height : width;
   const stride = Math.max(1, Math.ceil(cross / MAX_SAMPLED_LINES));
-  const unit = (horizontal ? 1 : width) * CHANNELS;
   const soft = model === FrameModel.Soft;
   const profile = new Float64Array(length);
+  const invAlpha = 1 / ALPHA_SCALE;
+  const end = length - (soft ? 1 : 0);
   let lines = 0;
-  for (let line = 0; line < cross; line += stride, lines++) {
-    const start = (horizontal ? line * width : line) * CHANNELS;
-    for (let i = 1; i < length - (soft ? 1 : 0); i++) {
-      const o = start + i * unit;
-      let energy = 0;
-      for (let c = 0; c < CHANNELS; c++) {
-        const d = soft
-          ? premultiplied(data, o - unit, c) -
-            2 * premultiplied(data, o, c) +
-            premultiplied(data, o + unit, c)
-          : premultiplied(data, o, c) - premultiplied(data, o - unit, c);
-        energy += d * d;
+  if (horizontal) {
+    for (let line = 0; line < cross; line += stride, lines++) {
+      const start = line * width * CHANNELS;
+      if (soft) {
+        for (let i = 1; i < end; i++) {
+          const o = start + i * CHANNELS;
+          const oPrev = o - CHANNELS;
+          const oNext = o + CHANNELS;
+          const aP = data[oPrev + 3],
+            aC = data[o + 3],
+            aN = data[oNext + 3];
+          if (aP === 255 && aC === 255 && aN === 255) {
+            const dr = data[oPrev] - 2 * data[o] + data[oNext];
+            const dg = data[oPrev + 1] - 2 * data[o + 1] + data[oNext + 1];
+            const db = data[oPrev + 2] - 2 * data[o + 2] + data[oNext + 2];
+            profile[i] += dr * dr + dg * dg + db * db;
+          } else {
+            const fP = aP * invAlpha,
+              fC = aC * invAlpha,
+              fN = aN * invAlpha;
+            const dr = data[oPrev] * fP - 2 * data[o] * fC + data[oNext] * fN;
+            const dg = data[oPrev + 1] * fP - 2 * data[o + 1] * fC + data[oNext + 1] * fN;
+            const db = data[oPrev + 2] * fP - 2 * data[o + 2] * fC + data[oNext + 2] * fN;
+            const da = aP - 2 * aC + aN;
+            profile[i] += dr * dr + dg * dg + db * db + da * da;
+          }
+        }
+      } else {
+        for (let i = 1; i < end; i++) {
+          const o = start + i * CHANNELS;
+          const oPrev = o - CHANNELS;
+          const aP = data[oPrev + 3],
+            aC = data[o + 3];
+          if (aP === 255 && aC === 255) {
+            const dr = data[o] - data[oPrev];
+            const dg = data[o + 1] - data[oPrev + 1];
+            const db = data[o + 2] - data[oPrev + 2];
+            profile[i] += dr * dr + dg * dg + db * db;
+          } else {
+            const fP = aP * invAlpha,
+              fC = aC * invAlpha;
+            const dr = data[o] * fC - data[oPrev] * fP;
+            const dg = data[o + 1] * fC - data[oPrev + 1] * fP;
+            const db = data[o + 2] * fC - data[oPrev + 2] * fP;
+            const da = aC - aP;
+            profile[i] += dr * dr + dg * dg + db * db + da * da;
+          }
+        }
       }
-      profile[i] += energy;
+    }
+  } else {
+    // Row-major accumulation over sampled columns to keep reads cache-friendly.
+    const rowStride = width * CHANNELS;
+    const xStep = stride * CHANNELS;
+    lines = Math.ceil(cross / stride);
+    if (soft) {
+      for (let i = 1; i < end; i++) {
+        const rowBase = i * rowStride;
+        const prevBase = rowBase - rowStride;
+        const nextBase = rowBase + rowStride;
+        let sum = 0;
+        for (let line = 0, xOff = 0; line < cross; line += stride, xOff += xStep) {
+          const oPrev = prevBase + xOff;
+          const o = rowBase + xOff;
+          const oNext = nextBase + xOff;
+          const aP = data[oPrev + 3],
+            aC = data[o + 3],
+            aN = data[oNext + 3];
+          if (aP === 255 && aC === 255 && aN === 255) {
+            const dr = data[oPrev] - 2 * data[o] + data[oNext];
+            const dg = data[oPrev + 1] - 2 * data[o + 1] + data[oNext + 1];
+            const db = data[oPrev + 2] - 2 * data[o + 2] + data[oNext + 2];
+            sum += dr * dr + dg * dg + db * db;
+          } else {
+            const fP = aP * invAlpha,
+              fC = aC * invAlpha,
+              fN = aN * invAlpha;
+            const dr = data[oPrev] * fP - 2 * data[o] * fC + data[oNext] * fN;
+            const dg = data[oPrev + 1] * fP - 2 * data[o + 1] * fC + data[oNext + 1] * fN;
+            const db = data[oPrev + 2] * fP - 2 * data[o + 2] * fC + data[oNext + 2] * fN;
+            const da = aP - 2 * aC + aN;
+            sum += dr * dr + dg * dg + db * db + da * da;
+          }
+        }
+        profile[i] = sum;
+      }
+    } else {
+      for (let i = 1; i < end; i++) {
+        const rowBase = i * rowStride;
+        const prevBase = rowBase - rowStride;
+        let sum = 0;
+        for (let line = 0, xOff = 0; line < cross; line += stride, xOff += xStep) {
+          const oPrev = prevBase + xOff;
+          const o = rowBase + xOff;
+          const aP = data[oPrev + 3],
+            aC = data[o + 3];
+          if (aP === 255 && aC === 255) {
+            const dr = data[o] - data[oPrev];
+            const dg = data[o + 1] - data[oPrev + 1];
+            const db = data[o + 2] - data[oPrev + 2];
+            sum += dr * dr + dg * dg + db * db;
+          } else {
+            const fP = aP * invAlpha,
+              fC = aC * invAlpha;
+            const dr = data[o] * fC - data[oPrev] * fP;
+            const dg = data[o + 1] * fC - data[oPrev + 1] * fP;
+            const db = data[o + 2] * fC - data[oPrev + 2] * fP;
+            const da = aC - aP;
+            sum += dr * dr + dg * dg + db * db + da * da;
+          }
+        }
+        profile[i] = sum;
+      }
     }
   }
   for (let i = 0; i < length; i++) profile[i] /= lines;

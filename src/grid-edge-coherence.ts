@@ -1,5 +1,6 @@
 import type { PixelBuffer } from "./base.ts";
 import { pixelGridCuts } from "./grid.ts";
+import { imageStepProfiles } from "./grid-step-profiles.ts";
 import type { PixelGridAnalysis } from "./types.ts";
 
 /**
@@ -32,10 +33,6 @@ import type { PixelGridAnalysis } from "./types.ts";
  * A bilinear or blurred upscale spreads every edge over its cells; no grid reaches the minimums,
  * and every proposal is read.
  */
-const STRIDE = 4;
-const CHANNELS = 4;
-const ALPHA_CHANNEL = 3;
-const ALPHA_SCALE = 255;
 /** Share of the coherence that rejects a grid a grid must keep to be read. */
 const COHERENCE_SHARE = 0.6;
 /** Rigid coherence a grid needs to reject others. */
@@ -48,8 +45,6 @@ const MIN_REJECTING_CELLS = 12;
 const COARSER_PITCH = 1.5;
 /** Grids read at most when local coherence selects them. */
 const MAX_COHERENT_GRIDS = 10;
-/** Strips across each axis the local steps are summed over. */
-const BANDS = 8;
 /** Cells along a strip that share one phase in the local score. */
 const RUN_CELLS = 16;
 /**
@@ -57,48 +52,6 @@ const RUN_CELLS = 16;
  * cut. Finer grids are always read and reject none.
  */
 const MIN_COHERENCE_PITCH = 2;
-
-/** Per axis, the colour step into each column (or row) in each of BANDS strips across the axis. */
-interface StepProfiles {
-  x: Float64Array[];
-  y: Float64Array[];
-}
-
-/** Colour step (premultiplied RGB and alpha) into each column and row, per strip. */
-function stepProfiles(image: PixelBuffer): StepProfiles {
-  const { width, height, data } = image;
-  const x = Array.from({ length: BANDS }, () => new Float64Array(width)),
-    y = Array.from({ length: BANDS }, () => new Float64Array(height));
-  const columnBand = Int32Array.from({ length: width }, (_, column) =>
-    Math.floor((column * BANDS) / width),
-  );
-  // One row of premultiplied colours at a time, with the row above it.
-  let above = new Float64Array(width * CHANNELS),
-    current = new Float64Array(width * CHANNELS);
-  for (let row = 0; row < height; row++) {
-    const across = x[Math.floor((row * BANDS) / height)];
-    for (let column = 0, o = row * width * STRIDE; column < width; column++, o += STRIDE) {
-      const alpha = data[o + ALPHA_CHANNEL] / ALPHA_SCALE,
-        at = column * CHANNELS;
-      current[at] = data[o] * alpha;
-      current[at + 1] = data[o + 1] * alpha;
-      current[at + 2] = data[o + 2] * alpha;
-      current[at + ALPHA_CHANNEL] = data[o + ALPHA_CHANNEL];
-    }
-    for (let column = 0, at = 0; column < width; column++, at += CHANNELS) {
-      let right = 0,
-        down = 0;
-      for (let c = 0; c < CHANNELS; c++) {
-        if (column) right += Math.abs(current[at + c] - current[at - CHANNELS + c]);
-        if (row) down += Math.abs(current[at + c] - above[at + c]);
-      }
-      across[column] += right;
-      y[columnBand[column]][row] += down;
-    }
-    [above, current] = [current, above];
-  }
-  return { x, y };
-}
 
 /**
  * Share of one axis's steps on the cuts, weighted by the cosine of their phase in the cell. With
@@ -134,20 +87,15 @@ function axisCoherence(
   return total ? aligned / total : 0;
 }
 
-const sum = (strips: readonly Float64Array[]) => {
-  const total = new Float64Array(strips[0].length);
-  for (const strip of strips) for (let p = 0; p < strip.length; p++) total[p] += strip[p];
-  return [total];
-};
-
 /** The proposals Auto reads, per proposer: those the image's edges do not reject (see above). */
 export function coherentGrids(
   image: PixelBuffer,
   proposals: readonly (readonly PixelGridAnalysis[])[],
 ): PixelGridAnalysis[][] {
   if (!proposals.some((grids) => grids.length)) return proposals.map((grids) => [...grids]);
-  const bands = stepProfiles(image);
-  const whole = { x: sum(bands.x), y: sum(bands.y) };
+  const profiles = imageStepProfiles(image);
+  const bands = { x: profiles.bandsX, y: profiles.bandsY };
+  const whole = { x: [profiles.x], y: [profiles.y] };
   const scored = proposals.map((grids) =>
     grids.map((grid) => {
       const cutsX = grid.cutsX ?? pixelGridCuts(image.width, grid.cellWidth, grid.offsetX),

@@ -60,23 +60,36 @@ function axisSamples(image: PixelBuffer, horizontal: boolean, maxLines: number):
   const lines = Math.ceil(cross / stride);
   const row = (length + 1) * CHANNELS;
   const prefix = new Float64Array(lines * row);
+  const invAlpha = 1 / ALPHA_SCALE;
+  const stepO = (horizontal ? 1 : width) * CHANNELS;
   for (let line = 0; line < lines; line++) {
     const at = line * stride;
     let r = 0,
       g = 0,
       b = 0,
       squares = 0;
-    for (let i = 0; i < length; i++) {
-      const o = (horizontal ? at * width + i : i * width + at) * CHANNELS;
-      const alpha = data[o + 3] / ALPHA_SCALE;
-      const pr = data[o] * alpha,
-        pg = data[o + 1] * alpha,
-        pb = data[o + 2] * alpha;
-      r += pr;
-      g += pg;
-      b += pb;
-      squares += pr * pr + pg * pg + pb * pb;
-      const p = line * row + (i + 1) * CHANNELS;
+    let o = (horizontal ? at * width : at) * CHANNELS;
+    let p = line * row + CHANNELS;
+    for (let i = 0; i < length; i++, o += stepO, p += CHANNELS) {
+      const a = data[o + 3];
+      if (a === 255) {
+        const pr = data[o],
+          pg = data[o + 1],
+          pb = data[o + 2];
+        r += pr;
+        g += pg;
+        b += pb;
+        squares += pr * pr + pg * pg + pb * pb;
+      } else if (a !== 0) {
+        const alpha = a * invAlpha;
+        const pr = data[o] * alpha,
+          pg = data[o + 1] * alpha,
+          pb = data[o + 2] * alpha;
+        r += pr;
+        g += pg;
+        b += pb;
+        squares += pr * pr + pg * pg + pb * pb;
+      }
       prefix[p] = r;
       prefix[p + 1] = g;
       prefix[p + 2] = b;
