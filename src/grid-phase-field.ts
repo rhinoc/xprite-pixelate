@@ -105,11 +105,14 @@ function dropTable(prefix: LinePrefix): Float64Array {
         neighbourGreen = sums[neighbourAt + 1] - sums[neighbourBefore + 1];
         neighbourBlue = sums[neighbourAt + 2] - sums[neighbourBefore + 2];
       }
-      let step = 0;
-      step += (red - neighbourRed) ** 2;
-      step += (green - neighbourGreen) ** 2;
-      step += (blue - neighbourBlue) ** 2;
-      drops[row + p + 1] = drops[row + p] + colourStepCost(step);
+      if (red === neighbourRed && green === neighbourGreen && blue === neighbourBlue) {
+        drops[row + p + 1] = drops[row + p];
+      } else {
+        const dr = red - neighbourRed,
+          dg = green - neighbourGreen,
+          db = blue - neighbourBlue;
+        drops[row + p + 1] = drops[row + p] + colourStepCost(dr * dr + dg * dg + db * db);
+      }
       previousRed = red;
       previousGreen = green;
       previousBlue = blue;
@@ -169,7 +172,8 @@ function energyTable(
     }
     ids[i] = id;
   }
-  const intervalEnergies = new Float64Array(uniqueFroms.length);
+  const uniqueCount = uniqueFroms.length;
+  const intervalEnergies = new Float64Array(uniqueCount);
   // Preserve non-integer typed-array lookup behaviour for fractional cell boundaries.
   const zeroLineSafe = uniqueFroms.every(
     (from, i) =>
@@ -180,20 +184,52 @@ function energyTable(
       uniqueTos[i] >= 0 &&
       uniqueTos[i] <= length,
   );
+  const intStart4 = zeroLineSafe ? new Int32Array(uniqueCount) : null;
+  const intEnd4 = zeroLineSafe ? new Int32Array(uniqueCount) : null;
+  const intInvCount = zeroLineSafe ? new Float64Array(uniqueCount) : null;
+  if (zeroLineSafe) {
+    for (let i = 0; i < uniqueCount; i++) {
+      const f = uniqueFroms[i];
+      const t = uniqueTos[i];
+      intStart4![i] = f << 2;
+      intEnd4![i] = t << 2;
+      intInvCount![i] = t > f ? 1 / (t - f) : 0;
+    }
+  }
 
+  const lineStride = (length + 1) * (CHANNELS + 1);
   for (let k = 0; k < lines.length; k++) {
     // linePrefix accumulates nonnegative squared premultiplied RGB; a zero sum codes a zero line.
-    if (zeroLineSafe && line[(k + 1) * (length + 1) * (CHANNELS + 1) - 1] === 0) continue;
-    const base = k * (length + 1) * (CHANNELS + 1);
-    for (let i = 0; i < intervalEnergies.length; i++)
-      intervalEnergies[i] = intervalEnergy(line, base, uniqueFroms[i], uniqueTos[i]);
+    if (zeroLineSafe && line[(k + 1) * lineStride - 1] === 0) continue;
+    const base = k * lineStride;
+    if (zeroLineSafe) {
+      for (let i = 0; i < uniqueCount; i++) {
+        const inv = intInvCount![i];
+        if (inv === 0) {
+          intervalEnergies[i] = 0;
+          continue;
+        }
+        const s = base + intStart4![i];
+        const e = base + intEnd4![i];
+        const sq = line[e + 3] - line[s + 3];
+        const r = line[e] - line[s];
+        const g = line[e + 1] - line[s + 1];
+        const b = line[e + 2] - line[s + 2];
+        intervalEnergies[i] =
+          sq === 0 && r === 0 && g === 0 && b === 0 ? 0 : sq - (r * r + g * g + b * b) * inv;
+      }
+    } else {
+      for (let i = 0; i < uniqueCount; i++)
+        intervalEnergies[i] = intervalEnergy(line, base, uniqueFroms[i], uniqueTos[i]);
+    }
     for (let j = 0; j < span; j++) {
       const row = (k * span + j) * bandStride,
         bounds = j * cells;
       let total = 0,
         cell = 0;
       for (let slot = 1; slot < bandStride; slot++) {
-        for (; cell < boundaries[slot]; cell++) total += intervalEnergies[ids[bounds + cell]];
+        const endCell = boundaries[slot];
+        for (; cell < endCell; cell++) total += intervalEnergies[ids[bounds + cell]];
         sums[row + slot] = total;
       }
     }
@@ -251,57 +287,88 @@ function bandPath(
   to: number,
   scale: number,
   change: ChangeCost,
-  window: (line: number) => [number, number],
-  drop: (line: number, shift: number) => number,
+  winLow: number,
+  winHigh: number,
+  anchorBand: Int32Array | null,
+  antiFromOffset: number,
+  antiToOffset: number,
+  startCut: number,
+  beforeBand: Int32Array | null,
+  isLastBand: boolean,
 ): BandPath {
   const lines = table.prefix.lines.length,
-    { span, first } = table;
+    lineLength = table.prefix.length,
+    dropStride = lineLength + 1,
+    { span, first, sums, bandStride, drops } = table;
+  const fromSlot = table.bandSlots[from],
+    toSlot = table.bandSlots[to];
   const back = new Int32Array(lines * span);
   let previous = new Float64Array(span),
     current = new Float64Array(span),
     best = Infinity,
     bestAt = -1;
   const tieBias = Float64Array.from({ length: span }, (_, j) => Math.abs(first + j) * TIE);
+  const stepCost = change.step;
+  const jumpDelta = change.jump;
   for (let k = 0; k < lines; k++) {
-    const [low, high] = window(k);
+    const low = anchorBand ? Math.ceil(anchorBand[k] + antiFromOffset) : winLow;
+    const high = anchorBand ? Math.floor(anchorBand[k] + antiToOffset) : winHigh;
+    const dropRow = k * dropStride;
+    const dropFrom = beforeBand ? startCut + beforeBand[k] : 0;
+    const clampedFrom = dropFrom < 0 ? 0 : dropFrom > lineLength ? lineLength : dropFrom;
+    const baseDropFrom = drops[dropRow + clampedFrom];
+    const lineEndDrop = drops[dropRow + lineLength];
     let nextBest = Infinity,
       nextBestAt = -1;
-    const jumpCost = best + change.jump;
+    const jumpCost = best + jumpDelta;
+    const kSpan = k * span;
     for (let j = 0; j < span; j++) {
       const shift = first + j;
       if (shift < low || shift > high) {
         current[j] = Infinity;
         continue;
       }
-      const energy = bandEnergy(table, k, j, from, to) * scale + drop(k, shift) + tieBias[j];
+      const row = (kSpan + j) * bandStride;
+      const cellE = sums[row + toSlot] - sums[row + fromSlot];
+      let dCost = 0;
+      const dropTo = startCut + shift;
+      const clampedTo = dropTo < 0 ? 0 : dropTo > lineLength ? lineLength : dropTo;
+      if (clampedTo > clampedFrom) dCost += drops[dropRow + clampedTo] - baseDropFrom;
+      if (isLastBand && shift < 0) {
+        const tailLow = lineLength + shift;
+        const clampedTail = tailLow < 0 ? 0 : tailLow > lineLength ? lineLength : tailLow;
+        if (lineLength > clampedTail) dCost += lineEndDrop - drops[dropRow + clampedTail];
+      }
+      const energy = cellE * scale + dCost + tieBias[j];
       if (k === 0) {
         current[j] = energy;
-        if (current[j] < nextBest) {
-          nextBest = current[j];
+        if (energy < nextBest) {
+          nextBest = energy;
           nextBestAt = j;
         }
         continue;
       }
       let cost = previous[j],
         source = j;
-      if (j > 0 && previous[j - 1] + change.step < cost) {
-        cost = previous[j - 1] + change.step;
+      if (j > 0 && previous[j - 1] + stepCost < cost) {
+        cost = previous[j - 1] + stepCost;
         source = j - 1;
       }
-      if (j + 1 < span && previous[j + 1] + change.step < cost) {
-        cost = previous[j + 1] + change.step;
+      if (j + 1 < span && previous[j + 1] + stepCost < cost) {
+        cost = previous[j + 1] + stepCost;
         source = j + 1;
       }
       if (jumpCost < cost) {
         cost = jumpCost;
         source = bestAt;
       }
-      current[j] = cost + energy;
-      if (current[j] < nextBest) {
-        nextBest = current[j];
+      const total = cost + energy;
+      current[j] = total;
+      if (total < nextBest) {
+        nextBest = total;
         nextBestAt = j;
       }
-      back[k * span + j] = source;
+      back[kSpan + j] = source;
     }
     const scratch = previous;
     previous = current;
@@ -315,12 +382,16 @@ function bandPath(
   let energy = 0,
     cost = 0;
   for (let k = lines - 1; k >= 0; k--) {
-    shifts[k] = first + at;
-    energy += bandEnergy(table, k, at, from, to);
-    cost += drop(k, shifts[k]);
+    const shift = first + at;
+    shifts[k] = shift;
+    const row = (k * span + at) * bandStride;
+    energy += sums[row + toSlot] - sums[row + fromSlot];
+    cost +=
+      dropped(table, k, beforeBand ? startCut + beforeBand[k] : 0, startCut + shift) +
+      (isLastBand && shift < 0 ? dropped(table, k, lineLength + shift, lineLength) : 0);
     if (k > 0) {
       const before = back[k * span + at];
-      if (before !== at) cost += Math.abs(before - at) === 1 ? change.step : change.jump;
+      if (before !== at) cost += Math.abs(before - at) === 1 ? stepCost : jumpDelta;
       at = before;
     }
   }
@@ -366,33 +437,60 @@ function splitField(
   anchor?: AxisField,
 ): AxisField {
   const { low, high, pitch } = table.range;
-  const { length } = table.prefix;
   const options = high - low + 1;
   const line = Math.log(Math.max(2, table.prefix.lines.length)) + Math.LN2;
   const change = { step: line + Math.LN2, jump: line + Math.log(options - 1) };
   const shifts: Int32Array[] = [];
-  const stationaryWindow: [number, number] = [low, high];
+  const antiFromOffset = ANTI_PHASE_FROM * pitch;
+  const antiToOffset = ANTI_PHASE_TO * pitch;
+  const scale = 1 / (2 * variance);
   let energy = 0,
     cost = 0;
   for (let b = 0; b + 1 < bands.length; b++) {
-    const window = anchor
-      ? (k: number): [number, number] => [
-          Math.ceil(anchor.shifts[b][k] + ANTI_PHASE_FROM * pitch),
-          Math.floor(anchor.shifts[b][k] + ANTI_PHASE_TO * pitch),
-        ]
-      : (): [number, number] => stationaryWindow;
     const start = b === 0 ? 0 : table.cuts[bands[b]],
-      before = shifts[b - 1],
+      before = b > 0 ? shifts[b - 1] : null,
       last = b + 2 === bands.length;
-    const drop = (k: number, shift: number) =>
-      dropped(table, k, before ? start + before[k] : 0, start + shift) +
-      (last && shift < 0 ? dropped(table, k, length + shift, length) : 0);
-    const path = bandPath(table, bands[b], bands[b + 1], 1 / (2 * variance), change, window, drop);
+    const path = bandPath(
+      table,
+      bands[b],
+      bands[b + 1],
+      scale,
+      change,
+      low,
+      high,
+      anchor ? anchor.shifts[b] : null,
+      antiFromOffset,
+      antiToOffset,
+      start,
+      before,
+      last,
+    );
     shifts.push(path.shifts);
     energy += path.energy;
     cost += Math.log(options) + path.cost;
   }
   return { bands: [...bands], shifts, energy, cost };
+}
+
+function forwardTable(prefix: LinePrefix, cuts: readonly number[]): RangedTable {
+  const range = shiftRange(cuts);
+  return { ...energyTable(prefix, cuts, range.low, range.high), range };
+}
+
+function antiTable(prefix: LinePrefix, cuts: readonly number[], anchor: AxisField): RangedTable {
+  const range = shiftRange(cuts);
+  let minShift = Infinity;
+  let maxShift = -Infinity;
+  for (const band of anchor.shifts) {
+    for (let k = 0; k < band.length; k++) {
+      const s = band[k];
+      if (s < minShift) minShift = s;
+      if (s > maxShift) maxShift = s;
+    }
+  }
+  const first = Math.ceil(minShift + ANTI_PHASE_FROM * range.pitch);
+  const last = Math.floor(maxShift + ANTI_PHASE_TO * range.pitch);
+  return { ...energyTable(prefix, cuts, first, Math.max(first, last)), range };
 }
 
 function rangedTable(prefix: LinePrefix, cuts: readonly number[]): RangedTable {
@@ -493,7 +591,7 @@ function columnsOf(strips: StripImage, cutsX: readonly number[]): LastColumns {
   const key = cutsX.join(",");
   const cached = lastColumns.get(strips);
   if (cached?.key === key) return cached;
-  const table = rangedTable(strips.prefix(false), cutsX);
+  const table = forwardTable(strips.prefix(false), cutsX);
   const field = bestField(table);
   const entry = { key, table, field, ...columnView(strips, cutsX, table, field) };
   lastColumns.set(strips, entry);
@@ -514,11 +612,13 @@ function fieldTwin(
 ): () => GridImageView {
   return () => {
     const cached = lastColumns.get(strips);
+    const buildAntiColumns = () => {
+      const colAntiTable = antiTable(strips.prefix(false), cutsX, columns);
+      return columnView(strips, cutsX, colAntiTable, antiField(colAntiTable, columns));
+    };
     const anti =
-      cached?.table === columnTable
-        ? (cached.anti ??= columnView(strips, cutsX, columnTable, antiField(columnTable, columns)))
-        : columnView(strips, cutsX, columnTable, antiField(columnTable, columns));
-    const rowTable = rangedTable(anti.rowPrefix, cutsY);
+      cached?.table === columnTable ? (cached.anti ??= buildAntiColumns()) : buildAntiColumns();
+    const rowTable = antiTable(anti.rowPrefix, cutsY, rows);
     const rowField = antiField(rowTable, rows);
     return moved(rowField)
       ? unfield(anti.once, true, cutsY, rowTable.prefix.lines, rowField)
@@ -533,7 +633,7 @@ export function phaseField(
   cutsY: readonly number[],
 ): (StripShear & { bandsX: number; bandsY: number }) | null {
   const { table: columnTable, field: columns, once, rowPrefix } = columnsOf(strips, cutsX);
-  const rowTable = rangedTable(rowPrefix, cutsY);
+  const rowTable = forwardTable(rowPrefix, cutsY);
   const rows = bestField(rowTable);
   const straight = moved(rows) ? unfield(once, true, cutsY, rowTable.prefix.lines, rows) : once;
   if (!moved(columns) && !moved(rows)) return null;
