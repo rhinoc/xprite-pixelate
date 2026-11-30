@@ -10,6 +10,7 @@ import {
   LineGuideMode,
   OutlinePrepass,
   PaletteColorMode,
+  PixelationAlgorithm,
   PixelationDither,
   PixelationMethod,
   PixelationMode,
@@ -21,6 +22,8 @@ import {
 export const MAX_PIXELATION_SIZE = 512;
 export const PIXELATION_SIZES = [16, 32, 64, 128, 256, MAX_PIXELATION_SIZE] as const;
 export const PIXELATION_METHOD_OPTIONS = [
+  { value: PixelationMethod.Crisp, label: "Crisp pixel" },
+  { value: PixelationMethod.Lanczos, label: "Lanczos" },
   { value: PixelationMethod.Structure, label: "Preserve edges" },
   { value: PixelationMethod.Dominant, label: "Dominant colors" },
   { value: PixelationMethod.MostFrequent, label: "Most frequent color" },
@@ -29,6 +32,8 @@ export const PIXELATION_METHOD_OPTIONS = [
 ] as const;
 const DEFAULT_PIXELATION_SIZE = 64;
 const DEFAULT_COLORS = 16;
+const DEFAULT_CONVERT_COLORS = 18;
+const DEFAULT_CRISP_DETAIL = 50;
 const MAX_COLORS = 256;
 export function defaultPixelationSettings(
   image: Pick<PixelBuffer, "width" | "height">,
@@ -36,13 +41,16 @@ export function defaultPixelationSettings(
 ): PixelationSettings {
   const scale = Math.min(1, DEFAULT_PIXELATION_SIZE / Math.max(image.width, image.height));
   const mode = grid?.reliable ? PixelationMode.RecoverGrid : PixelationMode.Convert;
-  // Recover Grid opens on PixelOE + lines with TwoStage and Limit colors (16). Convert opens on
-  // PixelOE + lines with Contrast and no color limit. Both use PixelOE's outline pre-pass.
+  const converting =
+    mode === PixelationMode.Convert || grid?.algorithm === PixelationAlgorithm.CustomSize;
+  // Convert opens on C5 (detail-protected Kuwahara + Crisp 2-means + saliency 18-color palette);
+  // PixelOE remains selectable as an outline pre-pass. Recover Grid opens on PixelOE + lines (16).
   return {
     mode,
-    reduceColors: mode === PixelationMode.RecoverGrid,
-    outlineStrength: 0,
-    prepass: DEFAULT_OUTLINE_PREPASS,
+    reduceColors: true,
+    outlineStrength: converting ? DEFAULT_CRISP_DETAIL : 0,
+    kuwahara: converting,
+    prepass: converting ? OutlinePrepass.None : DEFAULT_OUTLINE_PREPASS,
     lineGuide: DEFAULT_LINE_GUIDE,
     colorPicker:
       mode === PixelationMode.RecoverGrid ? CellColorPicker.TwoStage : CellColorPicker.Contrast,
@@ -51,8 +59,8 @@ export function defaultPixelationSettings(
     gridCellHeight: grid?.reliable ? grid.cellHeight : 8,
     targetWidth: Math.max(1, Math.round(image.width * scale)),
     targetHeight: Math.max(1, Math.round(image.height * scale)),
-    maxColors: DEFAULT_COLORS,
-    method: PixelationMethod.Structure,
+    maxColors: converting ? DEFAULT_CONVERT_COLORS : DEFAULT_COLORS,
+    method: PixelationMethod.Crisp,
     blockPicker: false,
     preserveDimensions: false,
     removeNoise: false,
@@ -87,6 +95,7 @@ export function updatePixelationSettings(
     next.paletteColorMode = PaletteColorMode.Fixed;
   if (!Object.values(LineGuideMode).includes(next.lineGuide)) next.lineGuide = DEFAULT_LINE_GUIDE;
   if (!Object.values(PixelationDither).includes(next.dither)) next.dither = PixelationDither.None;
+  next.kuwahara = Boolean(next.kuwahara);
   // Turning a PixelOE pre-pass on starts from Contrast, PixelOE's own colour rule.
   if (
     settings.prepass === OutlinePrepass.None &&
@@ -100,8 +109,11 @@ export function updatePixelationSettings(
     next.palette = patch.palette ? patch.palette.map((color) => [...color] as Rgba) : null;
     if (patch.palette === null) next.paletteName = "";
   }
-  // Mode-switch defaults: Recover uses Median and limits colours; plain Convert limits only without a pre-pass.
+  // Mode-switch defaults: Recover uses TwoStage and limits colours; plain Convert enables Kuwahara.
   if (patch.mode !== undefined && patch.mode !== settings.mode) {
+    if (patch.kuwahara === undefined) {
+      next.kuwahara = patch.mode === PixelationMode.Convert;
+    }
     if (patch.reduceColors === undefined) {
       if (patch.mode === PixelationMode.RecoverGrid) {
         next.reduceColors = true;
@@ -155,11 +167,15 @@ export function pixelationSettingsOptions(
       grid = manualPixelGrid(image, settings.gridCellWidth, settings.gridCellHeight);
     }
   }
+  const isConvertLike =
+    settings.mode === PixelationMode.Convert ||
+    detected?.algorithm === PixelationAlgorithm.CustomSize;
   return {
     mode: settings.mode,
     grid,
     colorPicker: settings.colorPicker,
-    outlineStrength: settings.mode === PixelationMode.Convert ? settings.outlineStrength : 0,
+    outlineStrength: isConvertLike ? settings.outlineStrength : 0,
+    kuwahara: settings.kuwahara && isConvertLike,
     prepass: settings.prepass,
     lineGuide: settings.lineGuide,
     targetWidth: settings.targetWidth,
@@ -190,6 +206,7 @@ export function applyPixelationGrid(
   grid: PixelGridAnalysis,
   image: Pick<PixelBuffer, "width" | "height">,
 ): PixelationSettings {
+  const customSize = grid.algorithm === PixelationAlgorithm.CustomSize;
   return updatePixelationSettings(
     settings,
     grid.reliable
@@ -198,8 +215,9 @@ export function applyPixelationGrid(
           autoGrid: true,
           gridCellWidth: grid.cellWidth,
           gridCellHeight: grid.cellHeight,
+          ...(customSize ? { kuwahara: settings.kuwahara } : { kuwahara: false }),
         }
-      : { mode: PixelationMode.Convert },
+      : { mode: PixelationMode.Convert, kuwahara: true },
     image,
   );
 }

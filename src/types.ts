@@ -59,6 +59,8 @@ export enum PixelationMethod {
   Dominant = "dominant",
   Structure = "structure",
   TwoStage = "two-stage",
+  Lanczos = "lanczos",
+  Crisp = "crisp",
 }
 
 export enum PixelationMode {
@@ -188,6 +190,11 @@ export interface PaletteSnapOptions {
   palette?: readonly Rgba[];
   /** Ordered / Floyd–Steinberg while snapping; None (nearest) when omitted. */
   dither?: PixelationDither;
+  /**
+   * Weight clustering by local OKLab brightness/chroma contrast so small focal accents
+   * (eyes, lips, highlights, seals) keep dedicated palette slots. Defaults to true.
+   */
+  saliency?: boolean;
 }
 
 export interface PixelateOptions {
@@ -197,6 +204,11 @@ export interface PixelateOptions {
   colorPicker?: CellColorPicker;
   grid?: PixelGridGeometry;
   outlineStrength?: number;
+  /**
+   * Cel-shading simplification pre-pass (Anisotropic Kuwahara + highlight-safe OKLab clarity)
+   * ahead of sampling and outline expansion. Off when omitted.
+   */
+  kuwahara?: boolean;
   /**
    * Outline pre-pass; None when omitted. With the Contrast picker and no grid recovered from the
    * source (a plain convert or Custom size), a PixelOE pre-pass runs stock PixelOE end to end
@@ -250,6 +262,8 @@ export interface PixelationSettings {
    */
   reduceColors: boolean;
   outlineStrength: number;
+  /** Cel-shading simplification pre-pass ahead of conversion (see `PixelateOptions.kuwahara`). */
+  kuwahara: boolean;
   /** Outline pre-pass ahead of the colour rule (see `PixelateOptions.prepass`). */
   prepass: OutlinePrepass;
   /** Line guide of the PixelOE + lines pre-pass. */
