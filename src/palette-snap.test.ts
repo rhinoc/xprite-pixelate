@@ -141,9 +141,11 @@ describe("Limit colors in the pixelate pipeline", () => {
   test("settings: one Limit colors control, count 2-256, a loaded palette wins over the count", () => {
     const size = { width: 64, height: 64 };
     const base = defaultPixelationSettings(size);
-    expect(base.reduceColors).toBe(false);
+    expect(base.reduceColors).toBe(true);
+    expect(base.maxColors).toBe(18);
     expect(
-      pixelationSettingsOptions({ ...base, mode: PixelationMode.Convert }).paletteSnap,
+      pixelationSettingsOptions({ ...base, reduceColors: false, mode: PixelationMode.Convert })
+        .paletteSnap,
     ).toBeUndefined();
     const on = updatePixelationSettings(base, { reduceColors: true, maxColors: 500 }, size);
     expect(on.maxColors).toBe(256);
@@ -273,7 +275,7 @@ describe("snapPalette dithering", () => {
     const ordered = updatePixelationSettings(limited, { dither: PixelationDither.Ordered }, size);
     expect(
       pixelationSettingsOptions({ ...ordered, mode: PixelationMode.Convert }).paletteSnap,
-    ).toEqual({ colors: 16, dither: PixelationDither.Ordered });
+    ).toEqual({ colors: 18, dither: PixelationDither.Ordered });
     expect(updatePixelationSettings(limited, { dither: "bogus" as never }, size).dither).toBe(
       PixelationDither.None,
     );
@@ -308,7 +310,7 @@ describe("snapPalette dithering", () => {
     expect(
       pixelationSettingsOptions({ ...fixed, reduceColors: true, mode: PixelationMode.Convert })
         .paletteSnap,
-    ).toEqual({ colors: 16, dither: PixelationDither.None });
+    ).toEqual({ colors: 18, dither: PixelationDither.None });
   });
 });
 

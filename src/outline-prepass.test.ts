@@ -152,7 +152,11 @@ describe("outline pre-pass settings", () => {
     ).toBe(OutlinePrepass.None);
   });
   test("a pre-pass hands its result to the colour picker", () => {
-    const settings = { ...defaultPixelationSettings(image), blockPicker: false };
+    const settings = {
+      ...defaultPixelationSettings(image),
+      prepass: OutlinePrepass.PixeloeLines,
+      blockPicker: false,
+    };
     expect(pixelationSettingsOptions(settings).blockPicker).toBe(true);
     expect(
       pixelationSettingsOptions({ ...settings, prepass: OutlinePrepass.None }).blockPicker,

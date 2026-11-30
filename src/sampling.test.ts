@@ -5,12 +5,12 @@ import { describe, expect, test } from "vitest";
 import type { PixelBuffer, Rgba } from "./base.ts";
 import { clampByte } from "./base.ts";
 import { extractPixelationPalette, reduceToPalette } from "./palette.ts";
-import { samplePixelation } from "./sampling.ts";
+import { samplePixelation, type SampleMode } from "./sampling.ts";
 import { PixelationMethod } from "./types.ts";
 
 const CHANNELS = 4;
 const OPAQUE = 255;
-const METHODS = [PixelationMethod.Structure, PixelationMethod.TwoStage];
+const METHODS: readonly SampleMode[] = [PixelationMethod.Structure, "two-stage"];
 const COLORS: Rgba[] = [
   [0, 0, 0, OPAQUE],
   [240, 20, 30, OPAQUE],
@@ -32,7 +32,7 @@ function objectSampling(
   image: PixelBuffer,
   width: number,
   height: number,
-  method: PixelationMethod,
+  method: SampleMode,
   cuts?: { x: readonly number[]; y: readonly number[] },
 ): PixelBuffer {
   const palette = extractPixelationPalette(image, { maxColors: 16 }).map((entry) => entry.color);
@@ -69,7 +69,7 @@ function objectSampling(
           const horizontal = 1 - Math.abs((2 * (fx - left)) / (right - left) - 1);
           const vertical = 1 - Math.abs((2 * (fy - top)) / (bottom - top) - 1);
           const weight =
-            method === PixelationMethod.TwoStage
+            method === "two-stage"
               ? coverage * horizontal * vertical
               : coverage * (0.25 + (1 - 0.25) * horizontal * vertical);
           samples.push({
@@ -231,7 +231,7 @@ describe("TwoStage adaptive palette", () => {
       data.set([...(rare[x] ?? [240, 240, 240]), OPAQUE], x * CHANNELS);
     // Seventeen occupied bins qualify at 333 pixels; at 334 the one-pixel bins fall below
     // 0.3%, leaving a sixteen-colour budget. Only then do the two central shades share a region.
-    const output = samplePixelation({ width, height: 1, data }, 2, 1, PixelationMethod.TwoStage, {
+    const output = samplePixelation({ width, height: 1, data }, 2, 1, "two-stage", {
       x: [0, rare.length, width],
       y: [0, 1],
     });
@@ -255,7 +255,7 @@ describe("TwoStage adaptive palette", () => {
         ],
         index * CHANNELS,
       );
-    const output = samplePixelation(image, 17, 19, PixelationMethod.TwoStage);
+    const output = samplePixelation(image, 17, 19, "two-stage");
     // Recorded on the pre-optimization 27a17deac implementation, with 66,049 distinct RGB colours.
     expect(createHash("sha256").update(output.data).digest("hex")).toBe(
       "a3890745fd6547b0354e39ecae44f9f16638d52df3a3a9513b6727184a1225f0",
