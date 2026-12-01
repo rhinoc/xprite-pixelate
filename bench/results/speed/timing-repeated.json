@@ -5,20 +5,20 @@
       "side": 256,
       "samples": [
         {
-          "wall_s": 0.22407137462869287,
-          "reported_s": 0.22200524999999993,
+          "wall_s": 0.14880895800888538,
+          "reported_s": 0.14808449999999998,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.18321154126897454,
-          "reported_s": 0.18186745900000006,
+          "wall_s": 0.11053770873695612,
+          "reported_s": 0.10938391599999994,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.15675183292478323,
-          "reported_s": 0.15568174999999995,
+          "wall_s": 0.0891460832208395,
+          "reported_s": 0.08807379199999991,
           "error": null,
           "refused": false
         }
@@ -29,20 +29,20 @@
       "side": 256,
       "samples": [
         {
-          "wall_s": 0.19737624982371926,
-          "reported_s": 0.19599854299999991,
+          "wall_s": 0.12284145783632994,
+          "reported_s": 0.122085418,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.16900170827284455,
-          "reported_s": 0.16749737600000003,
+          "wall_s": 0.1082444591447711,
+          "reported_s": 0.10746712400000001,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.15680433390662074,
-          "reported_s": 0.15536537599999997,
+          "wall_s": 0.1019212082028389,
+          "reported_s": 0.10118649999999992,
           "error": null,
           "refused": false
         }
@@ -53,20 +53,20 @@
       "side": 256,
       "samples": [
         {
-          "wall_s": 0.13101008301600814,
-          "reported_s": 0.12980499999999984,
+          "wall_s": 0.12120908312499523,
+          "reported_s": 0.12050179100000002,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.1254189577884972,
-          "reported_s": 0.12417275000000018,
+          "wall_s": 0.08137641754001379,
+          "reported_s": 0.08047816699999999,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.11627120804041624,
-          "reported_s": 0.11545624999999995,
+          "wall_s": 0.07083504181355238,
+          "reported_s": 0.06970800099999996,
           "error": null,
           "refused": false
         }
@@ -77,20 +77,20 @@
       "side": 256,
       "samples": [
         {
-          "wall_s": 0.17250920832157135,
-          "reported_s": 0.17103729199999998,
+          "wall_s": 0.1038616243749857,
+          "reported_s": 0.10280283399999984,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.273160457611084,
-          "reported_s": 0.27191841699999986,
+          "wall_s": 0.10748887434601784,
+          "reported_s": 0.106462626,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.17925366712734103,
-          "reported_s": 0.1774053749999998,
+          "wall_s": 0.09940970782190561,
+          "reported_s": 0.09836816599999998,
           "error": null,
           "refused": false
         }
@@ -101,20 +101,20 @@
       "side": 256,
       "samples": [
         {
-          "wall_s": 0.1510254996828735,
-          "reported_s": 0.1495025419999997,
+          "wall_s": 0.0923305843025446,
+          "reported_s": 0.09143775099999993,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.13734637526795268,
-          "reported_s": 0.13648624999999992,
+          "wall_s": 0.07780200056731701,
+          "reported_s": 0.077057458,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.1409764587879181,
-          "reported_s": 0.13943770799999994,
+          "wall_s": 0.08863633312284946,
+          "reported_s": 0.08788383199999976,
           "error": null,
           "refused": false
         }
@@ -125,20 +125,20 @@
       "side": 256,
       "samples": [
         {
-          "wall_s": 0.17612724984064698,
-          "reported_s": 0.17367720800000053,
+          "wall_s": 0.10473087430000305,
+          "reported_s": 0.10393608299999983,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.1518326671794057,
-          "reported_s": 0.1507519589999997,
+          "wall_s": 0.08801841735839844,
+          "reported_s": 0.08684449999999992,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.1522796251811087,
-          "reported_s": 0.15144891700000015,
+          "wall_s": 0.09319350030273199,
+          "reported_s": 0.09207370800000013,
           "error": null,
           "refused": false
         }
@@ -149,20 +149,20 @@
       "side": 256,
       "samples": [
         {
-          "wall_s": 0.16176691697910428,
-          "reported_s": 0.1608175419999993,
+          "wall_s": 0.06938262563198805,
+          "reported_s": 0.06856970899999988,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.1603360828012228,
-          "reported_s": 0.15927149899999996,
+          "wall_s": 0.07886641658842564,
+          "reported_s": 0.07791554199999973,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.1532380827702582,
-          "reported_s": 0.15203387500000007,
+          "wall_s": 0.06836816761642694,
+          "reported_s": 0.06743849899999942,
           "error": null,
           "refused": false
         }
@@ -173,20 +173,20 @@
       "side": 256,
       "samples": [
         {
-          "wall_s": 0.09747745795175433,
-          "reported_s": 0.09457170899999982,
+          "wall_s": 0.05919274967163801,
+          "reported_s": 0.05783508299999949,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.09190683392807841,
-          "reported_s": 0.0900720420000007,
+          "wall_s": 0.04926379211246967,
+          "reported_s": 0.04860658299999977,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.09345329226925969,
-          "reported_s": 0.09244733300000008,
+          "wall_s": 0.04975216742604971,
+          "reported_s": 0.04879400000000032,
           "error": null,
           "refused": false
         }
@@ -197,20 +197,20 @@
       "side": 256,
       "samples": [
         {
-          "wall_s": 0.11904420843347907,
-          "reported_s": 0.11716287499999999,
+          "wall_s": 0.06225250009447336,
+          "reported_s": 0.06117420899999979,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.11254483368247747,
-          "reported_s": 0.11164775099999952,
+          "wall_s": 0.06843254249542952,
+          "reported_s": 0.06719891600000027,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.12513979198411107,
-          "reported_s": 0.12411899999999969,
+          "wall_s": 0.06189266685396433,
+          "reported_s": 0.060333750000000234,
           "error": null,
           "refused": false
         }
@@ -221,20 +221,20 @@
       "side": 256,
       "samples": [
         {
-          "wall_s": 0.1442607077769935,
-          "reported_s": 0.1430453750000006,
+          "wall_s": 0.08960083406418562,
+          "reported_s": 0.08839404100000002,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.14457662496715784,
-          "reported_s": 0.14335783300000002,
+          "wall_s": 0.08746599964797497,
+          "reported_s": 0.08642629100000022,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.13892754167318344,
-          "reported_s": 0.13748949999999968,
+          "wall_s": 0.08350541722029448,
+          "reported_s": 0.08193149999999969,
           "error": null,
           "refused": false
         }
@@ -245,20 +245,20 @@
       "side": 256,
       "samples": [
         {
-          "wall_s": 0.11750900000333786,
-          "reported_s": 0.11574175000000014,
+          "wall_s": 0.06416341569274664,
+          "reported_s": 0.06344633299999987,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.10408974997699261,
-          "reported_s": 0.1033002090000009,
+          "wall_s": 0.06128058396279812,
+          "reported_s": 0.06053470900000048,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.11606895830482244,
-          "reported_s": 0.11510579099999904,
+          "wall_s": 0.06706999987363815,
+          "reported_s": 0.0663724589999997,
           "error": null,
           "refused": false
         }
@@ -269,20 +269,20 @@
       "side": 256,
       "samples": [
         {
-          "wall_s": 0.13282237481325865,
-          "reported_s": 0.13174004100000092,
+          "wall_s": 0.06653141602873802,
+          "reported_s": 0.06583083299999998,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.1395879159681499,
-          "reported_s": 0.1386174170000013,
+          "wall_s": 0.07525645941495895,
+          "reported_s": 0.0740205420000002,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.1329178330488503,
-          "reported_s": 0.13200991599999998,
+          "wall_s": 0.06860108394175768,
+          "reported_s": 0.06787691600000016,
           "error": null,
           "refused": false
         }
@@ -293,20 +293,20 @@
       "side": 512,
       "samples": [
         {
-          "wall_s": 0.3609257913194597,
-          "reported_s": 0.3596201659999997,
+          "wall_s": 0.20636708289384842,
+          "reported_s": 0.2055989159999999,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.34946862515062094,
-          "reported_s": 0.34760870700000035,
+          "wall_s": 0.1954555418342352,
+          "reported_s": 0.1923943750000003,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.3570515410974622,
-          "reported_s": 0.35572749999999903,
+          "wall_s": 0.192115125246346,
+          "reported_s": 0.191174125,
           "error": null,
           "refused": false
         }
@@ -317,20 +317,20 @@
       "side": 512,
       "samples": [
         {
-          "wall_s": 0.39156187511980534,
-          "reported_s": 0.3900111260000003,
+          "wall_s": 0.21077074948698282,
+          "reported_s": 0.2099642920000001,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.38503808295354247,
-          "reported_s": 0.38399491599999963,
+          "wall_s": 0.21209212485700846,
+          "reported_s": 0.2111728750000002,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.39010137505829334,
-          "reported_s": 0.3884617920000001,
+          "wall_s": 0.2129162922501564,
+          "reported_s": 0.21200008399999934,
           "error": null,
           "refused": false
         }
@@ -341,20 +341,20 @@
       "side": 512,
       "samples": [
         {
-          "wall_s": 0.40918366704136133,
-          "reported_s": 0.4075780840000007,
+          "wall_s": 0.21904712542891502,
+          "reported_s": 0.2181833750000005,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.4013647078536451,
-          "reported_s": 0.3990829580000009,
+          "wall_s": 0.2243633335456252,
+          "reported_s": 0.2233414580000008,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.40327012492343783,
-          "reported_s": 0.4004434999999994,
+          "wall_s": 0.2113149594515562,
+          "reported_s": 0.2102592910000012,
           "error": null,
           "refused": false
         }
@@ -365,20 +365,20 @@
       "side": 512,
       "samples": [
         {
-          "wall_s": 0.40420633321627975,
-          "reported_s": 0.40255812499999954,
+          "wall_s": 0.23648391757160425,
+          "reported_s": 0.23560983400000077,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.41315154172480106,
-          "reported_s": 0.4107677079999994,
+          "wall_s": 0.2348295822739601,
+          "reported_s": 0.23388791600000058,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.40680454205721617,
-          "reported_s": 0.4033133749999997,
+          "wall_s": 0.2359349997714162,
+          "reported_s": 0.23498570800000015,
           "error": null,
           "refused": false
         }
@@ -389,20 +389,20 @@
       "side": 512,
       "samples": [
         {
-          "wall_s": 0.30411158269271255,
-          "reported_s": 0.30253750000000035,
+          "wall_s": 0.15025862492620945,
+          "reported_s": 0.14939266700000098,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.30760129215195775,
-          "reported_s": 0.30641308300000125,
+          "wall_s": 0.1543030831962824,
+          "reported_s": 0.1533095000000003,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.3128061252646148,
-          "reported_s": 0.3112048329999998,
+          "wall_s": 0.1656334577128291,
+          "reported_s": 0.16453187500000058,
           "error": null,
           "refused": false
         }
@@ -413,20 +413,20 @@
       "side": 512,
       "samples": [
         {
-          "wall_s": 0.4599325000308454,
-          "reported_s": 0.45751137500000005,
+          "wall_s": 0.2173468330875039,
+          "reported_s": 0.21639116600000033,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.4594557089731097,
-          "reported_s": 0.4583959989999985,
+          "wall_s": 0.21470191702246666,
+          "reported_s": 0.21368608400000086,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.46248362539336085,
-          "reported_s": 0.4614610420000008,
+          "wall_s": 0.212849167175591,
+          "reported_s": 0.21183079200000066,
           "error": null,
           "refused": false
         }
@@ -437,20 +437,20 @@
       "side": 512,
       "samples": [
         {
-          "wall_s": 0.4413307085633278,
-          "reported_s": 0.4401568760000009,
+          "wall_s": 0.2558677913621068,
+          "reported_s": 0.25493687500000034,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.4399491660296917,
-          "reported_s": 0.4383604579999992,
+          "wall_s": 0.26011266745626926,
+          "reported_s": 0.25905058300000017,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.43577004177495837,
-          "reported_s": 0.4345199159999993,
+          "wall_s": 0.25580700021237135,
+          "reported_s": 0.2537846249999993,
           "error": null,
           "refused": false
         }
@@ -461,20 +461,20 @@
       "side": 512,
       "samples": [
         {
-          "wall_s": 0.47927641682326794,
-          "reported_s": 0.47782524999999987,
+          "wall_s": 0.212806542403996,
+          "reported_s": 0.211866,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.4778703339397907,
-          "reported_s": 0.47626187499999834,
+          "wall_s": 0.21667233295738697,
+          "reported_s": 0.21575449999999818,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.49083329178392887,
-          "reported_s": 0.48897716700000093,
+          "wall_s": 0.21597329154610634,
+          "reported_s": 0.21500683399999979,
           "error": null,
           "refused": false
         }
@@ -485,20 +485,20 @@
       "side": 512,
       "samples": [
         {
-          "wall_s": 0.4668106669560075,
-          "reported_s": 0.4652143329999999,
+          "wall_s": 0.2051535425707698,
+          "reported_s": 0.2042314580000002,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.463494666852057,
-          "reported_s": 0.46228070800000387,
+          "wall_s": 0.20883616618812084,
+          "reported_s": 0.207743375,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.46291720820590854,
-          "reported_s": 0.4615960839999971,
+          "wall_s": 0.20690745767205954,
+          "reported_s": 0.2058352500000019,
           "error": null,
           "refused": false
         }
@@ -509,20 +509,20 @@
       "side": 512,
       "samples": [
         {
-          "wall_s": 0.37539741722866893,
-          "reported_s": 0.3739292920000007,
+          "wall_s": 0.21159362513571978,
+          "reported_s": 0.21056333300000005,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.37895512534305453,
-          "reported_s": 0.3776294579999994,
+          "wall_s": 0.21296399924904108,
+          "reported_s": 0.21202649999999995,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.3798718750476837,
-          "reported_s": 0.37775266699999704,
+          "wall_s": 0.21432091761380434,
+          "reported_s": 0.2133413760000003,
           "error": null,
           "refused": false
         }
@@ -533,20 +533,20 @@
       "side": 512,
       "samples": [
         {
-          "wall_s": 0.506954041775316,
-          "reported_s": 0.5051678749999992,
+          "wall_s": 0.28819204214960337,
+          "reported_s": 0.28720920699999986,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.5146544999442995,
-          "reported_s": 0.5131725420000038,
+          "wall_s": 0.2886415831744671,
+          "reported_s": 0.287623375000001,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.5059565831907094,
-          "reported_s": 0.5048184159999982,
+          "wall_s": 0.2887914162129164,
+          "reported_s": 0.2877690419999999,
           "error": null,
           "refused": false
         }
@@ -557,20 +557,20 @@
       "side": 512,
       "samples": [
         {
-          "wall_s": 0.44704416720196605,
-          "reported_s": 0.44545616599999993,
+          "wall_s": 0.2063805004581809,
+          "reported_s": 0.2054180410000008,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.45617425022646785,
-          "reported_s": 0.4544828750000015,
+          "wall_s": 0.20619949977844954,
+          "reported_s": 0.20524466600000052,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.47263783356174827,
-          "reported_s": 0.4683174160000017,
+          "wall_s": 0.20633708406239748,
+          "reported_s": 0.20467125099999975,
           "error": null,
           "refused": false
         }
@@ -581,20 +581,20 @@
       "side": 1024,
       "samples": [
         {
-          "wall_s": 3.695486707612872,
-          "reported_s": 3.692186582999999,
+          "wall_s": 1.71190704125911,
+          "reported_s": 1.7092906669999992,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 3.4314195830374956,
-          "reported_s": 3.4280054999999994,
+          "wall_s": 1.60984112508595,
+          "reported_s": 1.6061960830000008,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 3.5406897906214,
-          "reported_s": 3.5378938340000023,
+          "wall_s": 1.5659965006634593,
+          "reported_s": 1.5631692910000001,
           "error": null,
           "refused": false
         }
@@ -605,20 +605,20 @@
       "side": 1024,
       "samples": [
         {
-          "wall_s": 0.8518907502293587,
-          "reported_s": 0.8488051669999986,
+          "wall_s": 0.47500212490558624,
+          "reported_s": 0.4733271250000016,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.8403217922896147,
-          "reported_s": 0.838305083000003,
+          "wall_s": 0.47599954158067703,
+          "reported_s": 0.4745394579999993,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.828666124958545,
-          "reported_s": 0.8267211250000037,
+          "wall_s": 0.47424350026994944,
+          "reported_s": 0.4728519579999993,
           "error": null,
           "refused": false
         }
@@ -629,20 +629,20 @@
       "side": 1024,
       "samples": [
         {
-          "wall_s": 0.31236475007608533,
-          "reported_s": 0.3107278749999969,
+          "wall_s": 0.19182341545820236,
+          "reported_s": 0.19087762399999703,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.3149263747036457,
-          "reported_s": 0.3124952080000003,
+          "wall_s": 0.19279458280652761,
+          "reported_s": 0.19186337499999717,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.31382008362561464,
-          "reported_s": 0.312528833999997,
+          "wall_s": 0.19298733305186033,
+          "reported_s": 0.19206570900000225,
           "error": null,
           "refused": false
         }
@@ -653,20 +653,20 @@
       "side": 1024,
       "samples": [
         {
-          "wall_s": 0.8774573751725256,
-          "reported_s": 0.8755242500000022,
+          "wall_s": 0.4737297920510173,
+          "reported_s": 0.4724210830000011,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.8675682498142123,
-          "reported_s": 0.8650904999999984,
+          "wall_s": 0.4738218756392598,
+          "reported_s": 0.4724537909999963,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.868898042012006,
-          "reported_s": 0.8669367090000014,
+          "wall_s": 0.4677351675927639,
+          "reported_s": 0.4662883750000001,
           "error": null,
           "refused": false
         }
@@ -677,20 +677,20 @@
       "side": 1024,
       "samples": [
         {
-          "wall_s": 0.8537719170562923,
-          "reported_s": 0.8514674989999985,
+          "wall_s": 0.38816262502223253,
+          "reported_s": 0.38682987399999547,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.8435231666080654,
-          "reported_s": 0.8417944170000046,
+          "wall_s": 0.3880888745188713,
+          "reported_s": 0.38681929200000015,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 0.8423161660321057,
-          "reported_s": 0.8410319999999992,
+          "wall_s": 0.3891186248511076,
+          "reported_s": 0.3878107080000009,
           "error": null,
           "refused": false
         }
@@ -701,20 +701,20 @@
       "side": 1024,
       "samples": [
         {
-          "wall_s": 1.1236184583976865,
-          "reported_s": 1.120891042000003,
+          "wall_s": 0.5036143334582448,
+          "reported_s": 0.5020789579999982,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.1216934160329401,
-          "reported_s": 1.1182155419999982,
+          "wall_s": 0.5084732081741095,
+          "reported_s": 0.5068875829999997,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.1339729996398091,
-          "reported_s": 1.1308986250000017,
+          "wall_s": 0.5045917499810457,
+          "reported_s": 0.5029557909999967,
           "error": null,
           "refused": false
         }
@@ -725,20 +725,20 @@
       "side": 1024,
       "samples": [
         {
-          "wall_s": 1.205406959168613,
-          "reported_s": 1.2028034160000025,
+          "wall_s": 0.5129486257210374,
+          "reported_s": 0.5112627920000014,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.2123409588821232,
-          "reported_s": 1.2093341250000011,
+          "wall_s": 0.5082580419257283,
+          "reported_s": 0.5065325830000001,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.0866076252423227,
-          "reported_s": 1.083580833,
+          "wall_s": 0.5130832912400365,
+          "reported_s": 0.5113457500000004,
           "error": null,
           "refused": false
         }
@@ -749,20 +749,20 @@
       "side": 1024,
       "samples": [
         {
-          "wall_s": 1.286049374844879,
-          "reported_s": 1.2825984580000005,
+          "wall_s": 0.6458870824426413,
+          "reported_s": 0.6438993750000008,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.2786927088163793,
-          "reported_s": 1.2738368750000009,
+          "wall_s": 0.6538092913106084,
+          "reported_s": 0.6515041250000031,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.2736254171468318,
-          "reported_s": 1.2701511670000036,
+          "wall_s": 0.6499904580414295,
+          "reported_s": 0.6478182080000006,
           "error": null,
           "refused": false
         }
@@ -773,20 +773,20 @@
       "side": 1024,
       "samples": [
         {
-          "wall_s": 1.139895792119205,
-          "reported_s": 1.1378792499999908,
+          "wall_s": 0.5047255838289857,
+          "reported_s": 0.5028252089999987,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.153681832831353,
-          "reported_s": 1.1512844999999943,
+          "wall_s": 0.4934682911261916,
+          "reported_s": 0.4919660010000007,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.3697177921421826,
-          "reported_s": 1.3661356670000022,
+          "wall_s": 0.49376970808953047,
+          "reported_s": 0.4922589169999992,
           "error": null,
           "refused": false
         }
@@ -797,20 +797,20 @@
       "side": 1024,
       "samples": [
         {
-          "wall_s": 1.4063579998910427,
-          "reported_s": 1.403248043000007,
+          "wall_s": 0.5049555823206902,
+          "reported_s": 0.503307582999998,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.315347125288099,
-          "reported_s": 1.3129998750000014,
+          "wall_s": 0.5071364166215062,
+          "reported_s": 0.5057123749999991,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.6058847093954682,
-          "reported_s": 1.6033376659999923,
+          "wall_s": 0.5015357909724116,
+          "reported_s": 0.5001865419999995,
           "error": null,
           "refused": false
         }
@@ -821,20 +821,20 @@
       "side": 1024,
       "samples": [
         {
-          "wall_s": 1.2916086670011282,
-          "reported_s": 1.2890410419999971,
+          "wall_s": 0.5343679171055555,
+          "reported_s": 0.5324734580000003,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.3691795417107642,
-          "reported_s": 1.3649626249999929,
+          "wall_s": 0.5376100828871131,
+          "reported_s": 0.5357030010000017,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.4572533750906587,
-          "reported_s": 1.4520583750000005,
+          "wall_s": 0.5247319592162967,
+          "reported_s": 0.5228403340000041,
           "error": null,
           "refused": false
         }
@@ -845,20 +845,20 @@
       "side": 1024,
       "samples": [
         {
-          "wall_s": 1.3527902499772608,
-          "reported_s": 1.350481375000003,
+          "wall_s": 0.4696409162133932,
+          "reported_s": 0.46800629099999785,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.167837040964514,
-          "reported_s": 1.1639516240000085,
+          "wall_s": 0.4722945410758257,
+          "reported_s": 0.4706875420000033,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.1534534161910415,
-          "reported_s": 1.1492662500000006,
+          "wall_s": 0.47158379200845957,
+          "reported_s": 0.4699219170000033,
           "error": null,
           "refused": false
         }
@@ -869,20 +869,20 @@
       "side": 1448,
       "samples": [
         {
-          "wall_s": 3.218886208254844,
-          "reported_s": 3.213118498999989,
+          "wall_s": 1.5059306658804417,
+          "reported_s": 1.5029441660000047,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 3.263997625093907,
-          "reported_s": 3.257703250000006,
+          "wall_s": 1.4922482501715422,
+          "reported_s": 1.4888712920000033,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 3.2811359167099,
-          "reported_s": 3.2769784580000123,
+          "wall_s": 1.4792101252824068,
+          "reported_s": 1.4763964990000022,
           "error": null,
           "refused": false
         }
@@ -893,20 +893,20 @@
       "side": 1448,
       "samples": [
         {
-          "wall_s": 2.4664711663499475,
-          "reported_s": 2.4593680840000163,
+          "wall_s": 0.9406417915597558,
+          "reported_s": 0.9365102500000066,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.5383335002698004,
-          "reported_s": 2.5291602500000008,
+          "wall_s": 0.9422460841014981,
+          "reported_s": 0.9382288329999937,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.339369208086282,
-          "reported_s": 2.3336019170000073,
+          "wall_s": 0.9399776244536042,
+          "reported_s": 0.9366634169999961,
           "error": null,
           "refused": false
         }
@@ -917,20 +917,20 @@
       "side": 1448,
       "samples": [
         {
-          "wall_s": 2.1011401670984924,
-          "reported_s": 2.0959532079999916,
+          "wall_s": 0.9304706249386072,
+          "reported_s": 0.9273784589999923,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.0926397922448814,
-          "reported_s": 2.0872299590000183,
+          "wall_s": 0.9339293334633112,
+          "reported_s": 0.9305992089999999,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.1252362499944866,
-          "reported_s": 2.119840083999981,
+          "wall_s": 0.9212665827944875,
+          "reported_s": 0.9180762080000059,
           "error": null,
           "refused": false
         }
@@ -941,20 +941,20 @@
       "side": 1448,
       "samples": [
         {
-          "wall_s": 2.138664291240275,
-          "reported_s": 2.1336601250000093,
+          "wall_s": 1.0515975840389729,
+          "reported_s": 1.0483623750000042,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.1366198752075434,
-          "reported_s": 2.1270799169999957,
+          "wall_s": 1.0506337909027934,
+          "reported_s": 1.0469967500000057,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.2116085421293974,
-          "reported_s": 2.205324873999998,
+          "wall_s": 1.0538586676120758,
+          "reported_s": 1.0501540419999946,
           "error": null,
           "refused": false
         }
@@ -965,20 +965,20 @@
       "side": 1448,
       "samples": [
         {
-          "wall_s": 2.2625677906908095,
-          "reported_s": 2.256907748999991,
+          "wall_s": 0.8657150417566299,
+          "reported_s": 0.8631156669999982,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.181837750133127,
-          "reported_s": 2.1715567089999968,
+          "wall_s": 0.8721301248297095,
+          "reported_s": 0.868749416000006,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.802475375123322,
-          "reported_s": 1.7931712919999991,
+          "wall_s": 0.8698074165731668,
+          "reported_s": 0.8668577080000032,
           "error": null,
           "refused": false
         }
@@ -989,20 +989,20 @@
       "side": 1448,
       "samples": [
         {
-          "wall_s": 2.7446325407363474,
-          "reported_s": 2.7393822089999884,
+          "wall_s": 1.1870607901364565,
+          "reported_s": 1.1838716670000067,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.596285916864872,
-          "reported_s": 2.589373124999984,
+          "wall_s": 1.1841507917270064,
+          "reported_s": 1.180913625000001,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.552606333978474,
-          "reported_s": 2.546727665999992,
+          "wall_s": 1.179396666586399,
+          "reported_s": 1.1759519999999974,
           "error": null,
           "refused": false
         }
@@ -1013,20 +1013,20 @@
       "side": 1448,
       "samples": [
         {
-          "wall_s": 2.21672120783478,
-          "reported_s": 2.211649417000008,
+          "wall_s": 0.8869767086580396,
+          "reported_s": 0.8835195840000015,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.224767207633704,
-          "reported_s": 2.217575708999997,
+          "wall_s": 0.8860929161310196,
+          "reported_s": 0.8821461259999996,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.2228927495889366,
-          "reported_s": 2.2164001250000003,
+          "wall_s": 0.883542500436306,
+          "reported_s": 0.8800398760000026,
           "error": null,
           "refused": false
         }
@@ -1037,20 +1037,20 @@
       "side": 1448,
       "samples": [
         {
-          "wall_s": 1.6183428750373423,
-          "reported_s": 1.6146592079999973,
+          "wall_s": 0.7359317084774375,
+          "reported_s": 0.733536334000004,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.6106935418210924,
-          "reported_s": 1.6069783750000206,
+          "wall_s": 0.7337677078321576,
+          "reported_s": 0.7306921250000014,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.6194051671773195,
-          "reported_s": 1.6148133340000204,
+          "wall_s": 0.7308677081018686,
+          "reported_s": 0.7284244590000016,
           "error": null,
           "refused": false
         }
@@ -1061,20 +1061,20 @@
       "side": 1448,
       "samples": [
         {
-          "wall_s": 1.670681375078857,
-          "reported_s": 1.6669724580000185,
+          "wall_s": 0.7620053756982088,
+          "reported_s": 0.7600469589999993,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.6316945003345609,
-          "reported_s": 1.6290625839999993,
+          "wall_s": 0.7573892502114177,
+          "reported_s": 0.7549118329999983,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.6560420827008784,
-          "reported_s": 1.6515810000000055,
+          "wall_s": 0.7668169997632504,
+          "reported_s": 0.7642628750000003,
           "error": null,
           "refused": false
         }
@@ -1085,20 +1085,20 @@
       "side": 1448,
       "samples": [
         {
-          "wall_s": 2.1627667089924216,
-          "reported_s": 2.1580451659999964,
+          "wall_s": 1.1482280418276787,
+          "reported_s": 1.1437648329999939,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.1572468341328204,
-          "reported_s": 2.151129000000001,
+          "wall_s": 1.144359958358109,
+          "reported_s": 1.1407678739999974,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.1903795418329537,
-          "reported_s": 2.1842639160000252,
+          "wall_s": 1.1444316245615482,
+          "reported_s": 1.141269208000005,
           "error": null,
           "refused": false
         }
@@ -1109,20 +1109,20 @@
       "side": 1448,
       "samples": [
         {
-          "wall_s": 1.6319920406676829,
-          "reported_s": 1.6287741239999887,
+          "wall_s": 0.8779752496629953,
+          "reported_s": 0.8753235830000049,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.6350850001908839,
-          "reported_s": 1.631337459000002,
+          "wall_s": 0.8494793744757771,
+          "reported_s": 0.8465948749999952,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.6936767920851707,
-          "reported_s": 1.6872635009999795,
+          "wall_s": 0.8321670405566692,
+          "reported_s": 0.8292991249999977,
           "error": null,
           "refused": false
         }
@@ -1133,20 +1133,20 @@
       "side": 1448,
       "samples": [
         {
-          "wall_s": 1.6703727501444519,
-          "reported_s": 1.6665095830000063,
+          "wall_s": 0.883714291267097,
+          "reported_s": 0.8809469160000007,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.7562793754041195,
-          "reported_s": 1.7514373749999794,
+          "wall_s": 0.8812801251187921,
+          "reported_s": 0.8780966659999904,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.6749014998786151,
-          "reported_s": 1.6705805840000103,
+          "wall_s": 0.8809980833902955,
+          "reported_s": 0.8776926250000106,
           "error": null,
           "refused": false
         }
@@ -1157,20 +1157,20 @@
       "side": 2000,
       "samples": [
         {
-          "wall_s": 1.2381702503189445,
-          "reported_s": 1.2348843330000236,
+          "wall_s": 0.5510156257078052,
+          "reported_s": 0.5492450000000099,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.316890667192638,
-          "reported_s": 1.3127297510000062,
+          "wall_s": 0.5440535834059119,
+          "reported_s": 0.5421200000000099,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.498569041956216,
-          "reported_s": 1.4957595839999849,
+          "wall_s": 0.5443053329363465,
+          "reported_s": 0.5425103749999834,
           "error": null,
           "refused": false
         }
@@ -1181,20 +1181,20 @@
       "side": 2000,
       "samples": [
         {
-          "wall_s": 2.529819458257407,
-          "reported_s": 2.520044041999994,
+          "wall_s": 0.930698124691844,
+          "reported_s": 0.9266935419999937,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.1016845419071615,
-          "reported_s": 2.088940541000018,
+          "wall_s": 0.9126410000026226,
+          "reported_s": 0.9087760839999973,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.0214470829814672,
-          "reported_s": 2.013248749999999,
+          "wall_s": 0.9134528748691082,
+          "reported_s": 0.909869000000006,
           "error": null,
           "refused": false
         }
@@ -1205,20 +1205,20 @@
       "side": 2000,
       "samples": [
         {
-          "wall_s": 1.5331967091187835,
-          "reported_s": 1.527385042000009,
+          "wall_s": 0.8694097921252251,
+          "reported_s": 0.866372749999995,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.5316963330842555,
-          "reported_s": 1.5262931249999965,
+          "wall_s": 0.8783463751897216,
+          "reported_s": 0.8744718340000108,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.5229622079059482,
-          "reported_s": 1.5174631660000013,
+          "wall_s": 0.867019415833056,
+          "reported_s": 0.8637470829999947,
           "error": null,
           "refused": false
         }
@@ -1229,20 +1229,20 @@
       "side": 2000,
       "samples": [
         {
-          "wall_s": 3.0649323337711394,
-          "reported_s": 3.0509370000000056,
+          "wall_s": 1.431351374834776,
+          "reported_s": 1.4228100419999974,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 3.033995999954641,
-          "reported_s": 3.022930040999956,
+          "wall_s": 1.3931004581972957,
+          "reported_s": 1.387302582999997,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 3.24212741618976,
-          "reported_s": 3.232120249999978,
+          "wall_s": 1.4004446249455214,
+          "reported_s": 1.3944802920000074,
           "error": null,
           "refused": false
         }
@@ -1253,20 +1253,20 @@
       "side": 2000,
       "samples": [
         {
-          "wall_s": 2.237582457717508,
-          "reported_s": 2.231489375999983,
+          "wall_s": 1.1119567081332207,
+          "reported_s": 1.1025604579999926,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.244569707661867,
-          "reported_s": 2.237768624999997,
+          "wall_s": 1.0961566669866443,
+          "reported_s": 1.0928252499999944,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.2516049998812377,
-          "reported_s": 2.2442893740000147,
+          "wall_s": 1.102299333550036,
+          "reported_s": 1.0980785000000033,
           "error": null,
           "refused": false
         }
@@ -1277,20 +1277,20 @@
       "side": 2000,
       "samples": [
         {
-          "wall_s": 3.1016780422069132,
-          "reported_s": 3.092604916000011,
+          "wall_s": 1.446061666123569,
+          "reported_s": 1.4403694160000013,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 3.1265765842981637,
-          "reported_s": 3.116586791000009,
+          "wall_s": 1.4079418331384659,
+          "reported_s": 1.4012726660000043,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 3.0886031249538064,
-          "reported_s": 3.0786533330000236,
+          "wall_s": 1.3856148328632116,
+          "reported_s": 1.3800317499999946,
           "error": null,
           "refused": false
         }
@@ -1301,20 +1301,20 @@
       "side": 2000,
       "samples": [
         {
-          "wall_s": 3.1165293329395354,
-          "reported_s": 3.10687820799998,
+          "wall_s": 1.4279441656544805,
+          "reported_s": 1.421927917000008,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 3.1604322087951005,
-          "reported_s": 3.15096295799996,
+          "wall_s": 1.4517091671004891,
+          "reported_s": 1.4393561670000055,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 3.1362900831736624,
-          "reported_s": 3.1270037909999955,
+          "wall_s": 1.451109291985631,
+          "reported_s": 1.4454970420000026,
           "error": null,
           "refused": false
         }
@@ -1325,20 +1325,20 @@
       "side": 2000,
       "samples": [
         {
-          "wall_s": 1.6947379997000098,
-          "reported_s": 1.6895952919999837,
+          "wall_s": 0.7454003756865859,
+          "reported_s": 0.7413608739999908,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.7024059579707682,
-          "reported_s": 1.6967140419999778,
+          "wall_s": 0.737533500418067,
+          "reported_s": 0.7346756250000035,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.6918734996579587,
-          "reported_s": 1.6855605839999916,
+          "wall_s": 0.7392742494121194,
+          "reported_s": 0.7360984580000223,
           "error": null,
           "refused": false
         }
@@ -1349,20 +1349,20 @@
       "side": 2000,
       "samples": [
         {
-          "wall_s": 1.5793564999476075,
-          "reported_s": 1.5717700419999892,
+          "wall_s": 0.6889782501384616,
+          "reported_s": 0.6859444159999839,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.583674166817218,
-          "reported_s": 1.5773841240000037,
+          "wall_s": 0.6855598753318191,
+          "reported_s": 0.6820992910000059,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 1.5780221251770854,
-          "reported_s": 1.5722217920000257,
+          "wall_s": 0.6766482498496771,
+          "reported_s": 0.6730847090000025,
           "error": null,
           "refused": false
         }
@@ -1373,20 +1373,20 @@
       "side": 2000,
       "samples": [
         {
-          "wall_s": 2.7838233751244843,
-          "reported_s": 2.773561333999969,
+          "wall_s": 1.1832715421915054,
+          "reported_s": 1.1772912919999945,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.806158916093409,
-          "reported_s": 2.797169625999988,
+          "wall_s": 1.177143749780953,
+          "reported_s": 1.1710452920000098,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.7740448750555515,
-          "reported_s": 2.7577391239999853,
+          "wall_s": 1.1782678328454494,
+          "reported_s": 1.1725012089999947,
           "error": null,
           "refused": false
         }
@@ -1397,20 +1397,20 @@
       "side": 2000,
       "samples": [
         {
-          "wall_s": 2.717734165955335,
-          "reported_s": 2.709098418000009,
+          "wall_s": 1.5397975407540798,
+          "reported_s": 1.5348839580000058,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.8220983343198895,
-          "reported_s": 2.813730459000013,
+          "wall_s": 1.5330051677301526,
+          "reported_s": 1.5276997499999998,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 3.006605625152588,
-          "reported_s": 2.9980584999999844,
+          "wall_s": 1.5381417497992516,
+          "reported_s": 1.5321609579999786,
           "error": null,
           "refused": false
         }
@@ -1421,20 +1421,20 @@
       "side": 2000,
       "samples": [
         {
-          "wall_s": 2.26389120798558,
-          "reported_s": 2.257785082999995,
+          "wall_s": 1.2176142502576113,
+          "reported_s": 1.2130966250000055,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.2789222919382155,
-          "reported_s": 2.2718365409999968,
+          "wall_s": 1.2029564995318651,
+          "reported_s": 1.1988354580000014,
           "error": null,
           "refused": false
         },
         {
-          "wall_s": 2.2836427921429276,
-          "reported_s": 2.2764135409999873,
+          "wall_s": 1.2050609169527888,
+          "reported_s": 1.1996634170000033,
           "error": null,
           "refused": false
         }

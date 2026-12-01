@@ -105,10 +105,11 @@ resumed by key; remove a method's file before rerunning it. Summaries are rewrit
 selected methods, so pass all methods when producing a full comparison.
 
 The recorded Sprite Fusion results were run on macOS 26.5.2 arm64 with rustc 1.83.0, six workers,
-and `RAYON_NUM_THREADS=1`. The other four methods' committed results predate this addition;
+and `RAYON_NUM_THREADS=1`. The other baseline methods' committed results predate this addition;
 their algorithm source and benchmark scoring have not changed since those records were created.
+The Xprite results reflect the current build on the same machine and benchmark cases.
 The AI suite has 1,746 cases and v1 has 7,651. Sprite Fusion produced no errors or refusals in
-either. Xprite refused 21 AI and 237 v1 cases, which remain in the denominators. Pixel match, ΔE
+either. Xprite refused 21 AI and 236 v1 cases, which remain in the denominators. Pixel match, ΔE
 and fringe are measured only on each method’s exact-size cases. Sample sets can differ, so these
 values are not directly comparable across methods.
 
@@ -124,11 +125,11 @@ size; each case first reduced to the median of three repetitions):
 
 | Longest side | Xprite persistent worker | Sprite Fusion CLI |
 | --- | ---: | ---: |
-| 256 | 0.143 s | 0.017 s |
-| 512 | 0.423 s | 0.026 s |
-| 1024 | 1.161 s | 0.053 s |
-| 1448 | 2.151 s | 0.244 s |
-| 2000 | 2.262 s | 0.255 s |
+| 256 | 0.084 s | 0.017 s |
+| 512 | 0.214 s | 0.026 s |
+| 1024 | 0.499 s | 0.053 s |
+| 1448 | 0.908 s | 0.244 s |
+| 2000 | 1.140 s | 0.255 s |
 
 The worker and CLI have different startup, I/O, grid and palette behavior. Both completed all 180
 measured runs without errors or refusals; startup warmup is outside the table.

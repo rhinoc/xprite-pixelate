@@ -21,7 +21,7 @@
 
 | 方法 | 尺寸完全正确 | 差 1 格以内 | 像素一致率 | 毛边（alpha 1–254） | 中位耗时 |
 | --- | --- | --- | --- | --- | --- |
-| Xprite Auto | **83.6%** | **90.0%** | **99.7%** | 0.1% | 2.80 s |
+| Xprite Auto | **83.6%** | **90.0%** | **99.7%** | 0.1% | 1.07 s |
 | pixel-art-fixer | 49.7% | 80.9% | 98.3% | 0.0% | 0.18 s |
 | perfectPixel | 53.3% | 68.0% | 96.7% | - | 0.03 s |
 | proper-pixel-art | 72.2% | 80.4% | 99.7% | 0.0% | 0.49 s |
@@ -159,8 +159,10 @@ const clear = removeBackground(image); // 以边框上最常见的颜色为键
 | `grid` | `detectWithAlgorithm` 返回的网格。省略时用 `algorithm` 检测。 |
 | `algorithm` | 网格检测器。`Auto` 运行全部检测器并选出一个网格。 |
 | `colorPicker` | 每格的取色规则：`TwoStage`、`MostCommon`（默认）、`Median`、`Average`、`KMeans`、`Contrast` 等。 |
+| `method` | `Convert` 模式的重采样规则（`Nearest`、`Box`、`Dominant`、`Structure`、`Lanczos`、`Crisp`）。 |
 | `targetSize`、`targetWidth`、`targetHeight`、`blockSize` | `Convert` 模式的输出尺寸。 |
-| `paletteSnap` | 限制颜色：`{ adaptive: true }`、`{ colors: 16 }` 或 `{ palette: [...] }`，可选 `dither`。 |
+| `paletteSnap` | 限制颜色：`{ adaptive: true }`、`{ colors: 16 }` 或 `{ palette: [...] }`，可选 `dither` 和 `saliency`。 |
+| `kuwahara` | 在采样与轮廓扩展之前执行赛璐珞化平滑预处理。 |
 | `prepass` | 来自 PixelOE 的轮廓预处理（`Pixeloe`、`PixeloeLines`）。 |
 | `removeNoise` | 对相近的相邻颜色做轻度平滑。 |
 | `preserveDimensions` | 用最近邻把结果放大回原图尺寸。 |
@@ -206,7 +208,7 @@ AI 套件（12 个类别共 1746 个用例，按生成模型伪造像素画的�
 
 | 方法 | 尺寸完全正确 | 差 1 格以内 | 像素一致率 | ΔE | 毛边（alpha 1–254） | 中位耗时 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Xprite Auto | **83.6%** | **90.0%** | **99.7%** | 0.85 | 0.1% | 2.80 s |
+| Xprite Auto | **83.6%** | **90.0%** | **99.7%** | 0.84 | 0.1% | 1.07 s |
 | pixel-art-fixer | 49.7% | 80.9% | 98.3% | 1.74 | 0.0% | 0.18 s |
 | perfectPixel | 53.3% | 68.0% | 96.7% | 2.42 | - | 0.03 s |
 | proper-pixel-art | 72.2% | 80.4% | 99.7% | **0.64** | 0.0% | 0.49 s |
@@ -225,7 +227,7 @@ AI 套件（12 个类别共 1746 个用例，按生成模型伪造像素画的�
 | 绘画式明暗 (`gen_painterly`) | **84.5%** | 39.1% | 67.8% | 79.3% | 50.0% |
 | 小格子（4-8 px） (`gen_small_pitch`) | **72.2%** | 47.9% | 40.2% | 43.8% | 42.6% |
 | 大格子（24-48 px） (`gen_large_pitch`) | 68.2% | 22.0% | 68.2% | **78.0%** | 57.8% |
-| 强漂移 (`gen_wobble`) | **73.3%** | 30.8% | 30.8% | 54.1% | 49.4% |
+| 强漂移 (`gen_wobble`) | **72.7%** | 30.8% | 30.8% | 54.1% | 49.4% |
 | 两个角色 (`gen_pair`) | **97.1%** | 62.7% | 45.1% | 72.5% | 60.8% |
 | 投影 (`gen_shadow`) | **97.3%** | 64.0% | 0.0% | 84.7% | 68.5% |
 
@@ -233,7 +235,7 @@ AI 套件（12 个类别共 1746 个用例，按生成模型伪造像素画的�
 
 | 方法 | 尺寸完全正确 | 差 1 格以内 | 像素一致率 | ΔE | 中位耗时 |
 | --- | --- | --- | --- | --- | --- |
-| Xprite Auto | **87.1%** | **90.1%** | 94.4% | **2.76** | 0.27 s |
+| Xprite Auto | **87.2%** | **90.2%** | 94.4% | **2.74** | 0.17 s |
 | pixel-art-fixer | 77.8% | 83.5% | **94.4%** | 2.83 | 0.04 s |
 | perfectPixel | 24.2% | 32.9% | 89.7% | 4.31 | 0.002 s |
 | proper-pixel-art | 16.5% | 28.6% | 93.0% | 3.85 | 0.05 s |

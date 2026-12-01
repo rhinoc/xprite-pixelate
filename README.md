@@ -26,7 +26,7 @@ often:
 
 | Method | Exact size | Within 1 cell | Pixel match | Fringe (alpha 1–254) | Median time |
 | --- | --- | --- | --- | --- | --- |
-| Xprite Auto | **83.6%** | **90.0%** | **99.7%** | 0.1% | 2.80 s |
+| Xprite Auto | **83.6%** | **90.0%** | **99.7%** | 0.1% | 1.07 s |
 | pixel-art-fixer | 49.7% | 80.9% | 98.3% | 0.0% | 0.18 s |
 | perfectPixel | 53.3% | 68.0% | 96.7% | - | 0.03 s |
 | proper-pixel-art | 72.2% | 80.4% | 99.7% | 0.0% | 0.49 s |
@@ -169,8 +169,10 @@ Call it before detection when a generator painted a white or checkerboard backgr
 | `grid` | A grid from `detectWithAlgorithm`. If you omit it, the grid is detected with `algorithm`. |
 | `algorithm` | Grid detector. `Auto` runs all of them and picks one grid. |
 | `colorPicker` | Colour rule per cell: `TwoStage`, `MostCommon` (default), `Median`, `Average`, `KMeans`, `Contrast` and others. |
+| `method` | Resampling rule in `Convert` mode (`Nearest`, `Box`, `Dominant`, `Structure`, `Lanczos`, `Crisp`). |
 | `targetSize`, `targetWidth`, `targetHeight`, `blockSize` | Output size in `Convert` mode. |
-| `paletteSnap` | Limit colours: `{ adaptive: true }`, `{ colors: 16 }` or `{ palette: [...] }`, with optional `dither`. |
+| `paletteSnap` | Limit colours: `{ adaptive: true }`, `{ colors: 16 }` or `{ palette: [...] }`, with optional `dither` and `saliency`. |
+| `kuwahara` | Cel-shading simplification pre-pass before sampling and outline expansion. |
 | `prepass` | Outline pre-pass from PixelOE (`Pixeloe`, `PixeloeLines`). |
 | `removeNoise` | Light smoothing of similar neighbour colours. |
 | `preserveDimensions` | Scale the result back up to the source size, nearest neighbour. |
@@ -231,7 +233,7 @@ AI suite (1746 cases in 12 categories, rendered the way generators fake pixel ar
 
 | Method | Exact size | Within 1 cell | Pixel match | ΔE | Fringe (alpha 1–254) | Median time |
 | --- | --- | --- | --- | --- | --- | --- |
-| Xprite Auto | **83.6%** | **90.0%** | **99.7%** | 0.85 | 0.1% | 2.80 s |
+| Xprite Auto | **83.6%** | **90.0%** | **99.7%** | 0.84 | 0.1% | 1.07 s |
 | pixel-art-fixer | 49.7% | 80.9% | 98.3% | 1.74 | 0.0% | 0.18 s |
 | perfectPixel | 53.3% | 68.0% | 96.7% | 2.42 | - | 0.03 s |
 | proper-pixel-art | 72.2% | 80.4% | 99.7% | **0.64** | 0.0% | 0.49 s |
@@ -250,7 +252,7 @@ Exact size per category:
 | Painterly shading (`gen_painterly`) | **84.5%** | 39.1% | 67.8% | 79.3% | 50.0% |
 | Small cells (4-8 px) (`gen_small_pitch`) | **72.2%** | 47.9% | 40.2% | 43.8% | 42.6% |
 | Large cells (24-48 px) (`gen_large_pitch`) | 68.2% | 22.0% | 68.2% | **78.0%** | 57.8% |
-| Strong drift (`gen_wobble`) | **73.3%** | 30.8% | 30.8% | 54.1% | 49.4% |
+| Strong drift (`gen_wobble`) | **72.7%** | 30.8% | 30.8% | 54.1% | 49.4% |
 | Two sprites (`gen_pair`) | **97.1%** | 62.7% | 45.1% | 72.5% | 60.8% |
 | Drop shadow (`gen_shadow`) | **97.3%** | 64.0% | 0.0% | 84.7% | 68.5% |
 
@@ -259,7 +261,7 @@ lossy pipelines):
 
 | Method | Exact size | Within 1 cell | Pixel match | ΔE | Median time |
 | --- | --- | --- | --- | --- | --- |
-| Xprite Auto | **87.1%** | **90.1%** | 94.4% | **2.76** | 0.27 s |
+| Xprite Auto | **87.2%** | **90.2%** | 94.4% | **2.74** | 0.17 s |
 | pixel-art-fixer | 77.8% | 83.5% | **94.4%** | 2.83 | 0.04 s |
 | perfectPixel | 24.2% | 32.9% | 89.7% | 4.31 | 0.002 s |
 | proper-pixel-art | 16.5% | 28.6% | 93.0% | 3.85 | 0.05 s |
