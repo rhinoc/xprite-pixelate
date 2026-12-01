@@ -190,7 +190,8 @@ export interface PaletteSnapOptions {
   dither?: PixelationDither;
   /**
    * Weight clustering by local OKLab brightness/chroma contrast so small focal accents
-   * (eyes, lips, highlights, seals) keep dedicated palette slots. Defaults to true.
+   * (eyes, lips, highlights, seals) keep dedicated palette slots. Defaults to true for
+   * fixed-count quantization and false for adaptive merging.
    */
   saliency?: boolean;
 }

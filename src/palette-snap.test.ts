@@ -410,4 +410,21 @@ describe("Adaptive color mode (near-duplicate merge)", () => {
     expect(adaptiveCount).toBeLessThanOrEqual(256);
     expect(adaptiveCount).toBeGreaterThan(0);
   });
+
+  test("adaptive keeps near-duplicate halo shades merged into the main colour rather than outer noise singletons", () => {
+    // Large flat main colour, a halo shade within OKLab 0.03 of it, and a 1-pixel outlier just
+    // outside 0.03 that sits closer to the halo shade than the main colour does.
+    const main: Rgba = [120, 120, 120, 255];
+    const halo: Rgba = [128, 128, 128, 255]; // OKLab distance ~0.025 from main
+    const outlier: Rgba = [132, 132, 132, 255]; // OKLab distance ~0.037 from main, ~0.012 from halo
+    const img = make(10, 10, (x, y) => {
+      if (x === 9 && y === 9) return outlier;
+      if (x === 8 && y === 9) return halo;
+      return main;
+    });
+    const out = snapPalette(img, { adaptive: true });
+    const atMain = Array.from(out.data.subarray(0, 3));
+    const atHalo = Array.from(out.data.subarray((9 * 10 + 8) * 4, (9 * 10 + 8) * 4 + 3));
+    expect(atHalo).toEqual(atMain);
+  });
 });

@@ -463,17 +463,30 @@ function clusterShades(
   });
   const palette: Rgba[] = [];
   const paletteLabs: Oklab[] = [];
-  for (const { oklab, weight } of sums.values()) {
+  const colorOf = new Map<number, [number, number, number]>();
+  for (const [id, { oklab, weight }] of sums) {
     const centerLab: Oklab = [oklab[0] / weight, oklab[1] / weight, oklab[2] / weight];
     const rgb = oklabToRgb(centerLab[0], centerLab[1], centerLab[2]);
     palette.push([rgb[0], rgb[1], rgb[2], 255]);
     paletteLabs.push(rgbToOklab(rgb[0], rgb[1], rgb[2]));
+    colorOf.set(id, rgb);
   }
-  // Reassign every shade directly to its closest final palette colour in chroma-weighted OKLab
-  // instead of locking shades to their greedy pre-merge leader group.
-  const shadeTargets = shades.map((shade) =>
-    nearestPaletteRgb(shade.oklab, paletteLabs, palette, chromaWeight),
-  );
+  let shadeTargets: [number, number, number][];
+  if (options.adaptive) {
+    // Keep greedy near-duplicate leader groups so noisy halo shades around a true flat colour
+    // collapse into that colour instead of being pulled away by rare outer-rim noise singletons.
+    shadeTargets = Array.from({ length: shades.length }, () => [0, 0, 0] as [number, number, number]);
+    points.forEach((point, i) => {
+      const target = colorOf.get(assignment[i])!;
+      for (const member of point.members) shadeTargets[member] = target;
+    });
+  } else {
+    // Reassign every shade directly to its closest final palette colour in chroma-weighted OKLab
+    // instead of locking shades to their greedy pre-merge leader group.
+    shadeTargets = shades.map((shade) =>
+      nearestPaletteRgb(shade.oklab, paletteLabs, palette, chromaWeight),
+    );
+  }
   return { palette, shadeTargets };
 }
 
@@ -510,7 +523,7 @@ export function snapPalette(image: PixelBuffer, options: PaletteSnapOptions): Pi
   const dither = Object.values(PixelationDither).includes(options.dither as PixelationDither)
     ? (options.dither as PixelationDither)
     : PixelationDither.None;
-  const useSaliency = options.saliency !== false && !options.palette;
+  const useSaliency = !options.palette && (options.saliency ?? !options.adaptive);
   const chromaWeight = useSaliency ? SALIENCY_CHROMA_WEIGHT : 1;
   const { shades, index } = histogram(image, useSaliency);
   if (dither === PixelationDither.None) {
