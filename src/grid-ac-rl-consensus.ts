@@ -51,7 +51,7 @@ type NodeProcess = {
 };
 
 type NodeFsLike = {
-  readFileSync(path: string): Uint8Array;
+  readFileSync(path: string | URL): Uint8Array;
 };
 
 const NODE_FS = "node:fs";
@@ -61,11 +61,12 @@ const NODE_WORKER = "../wasm/ac-rl-detect-worker.mjs";
 /**
  * A file in the package's `wasm/` folder, next to the compiled sources; null when this module
  * was loaded from a URL that has no such neighbour (a bundle, a data: URL).
+ * Node's fs and Worker APIs accept the URL and handle drive letters, UNC hosts, and escapes.
  */
-function packageFile(relative: string): string | null {
+function packageFile(relative: string): URL | null {
   try {
     const url = new URL(relative, import.meta.url);
-    return url.protocol === "file:" ? decodeURIComponent(url.pathname) : null;
+    return url.protocol === "file:" ? url : null;
   } catch {
     return null;
   }
@@ -118,7 +119,7 @@ export type AcRlConsensusAsyncJob =
 
 type NodeWt = {
   Worker: new (
-    filename: string,
+    filename: string | URL,
     options?: object,
   ) => {
     postMessage(value: unknown, transfer?: AcRlTransferable[]): void;
@@ -214,7 +215,7 @@ async function loadWorkerThreadsAsync(): Promise<NodeWt | null> {
   }
 }
 
-function resolveWorkerPath(): string | null {
+function resolveWorkerPath(): string | URL | null {
   const process = nodeProcess();
   if (process?.env.XPRITE_AC_RL_WORKER_PATH) return process.env.XPRITE_AC_RL_WORKER_PATH;
   return packageFile(NODE_WORKER);
